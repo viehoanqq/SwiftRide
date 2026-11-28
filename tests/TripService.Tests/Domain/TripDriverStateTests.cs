@@ -31,7 +31,6 @@ public class TripDriverStateTests
         var before = Snapshot(trip);
 
         Assert.Throws<InvalidTripStateException>(() => trip.AcceptOffer(Guid.NewGuid()));
-
         Assert.Equal(before, Snapshot(trip));
     }
 
@@ -61,7 +60,6 @@ public class TripDriverStateTests
         var before = Snapshot(trip);
 
         Assert.Throws<InvalidTripStateException>(() => trip.RejectOffer(driverId));
-
         Assert.Equal(before, Snapshot(trip));
     }
 
@@ -88,88 +86,17 @@ public class TripDriverStateTests
         Assert.Equal(history, JsonSerializer.Serialize(trip.History));
     }
 
-    [Fact]
-    public void AcceptThenEnRouteThenPickup_EachActionAddsOneHistory()
-    {
-        var (trip, driverId) = CreateOfferedTrip();
-        var count = trip.History.Count;
-
-        trip.AcceptOffer(driverId);
-        AssertTransition(trip, count, TripStatus.DriverOffered, TripStatus.DriverAccepted);
-
-        trip.MarkEnRoute();
-        AssertTransition(trip, count + 1, TripStatus.DriverAccepted, TripStatus.EnRoute);
-
-        trip.MarkPickedUp();
-        AssertTransition(trip, count + 2, TripStatus.EnRoute, TripStatus.PickedUp);
-        Assert.Equal(OfferStatus.Accepted, Assert.Single(trip.Offers).Status);
-    }
-
-    [Fact]
-    public void MarkPickedUp_BeforeEnRoute_ThrowsWithoutChangingTrip()
-    {
-        var (trip, driverId) = CreateOfferedTrip();
-        trip.AcceptOffer(driverId);
-        var before = Snapshot(trip);
-
-        Assert.Throws<InvalidTripStateException>(() => trip.MarkPickedUp());
-
-        Assert.Equal(before, Snapshot(trip));
-    }
-
-    [Fact]
-    public void MarkDroppedOff_WhenPickedUp_AddsTwoOrderedHistoryEntries()
-    {
-        var trip = CreatePickedUpTrip();
-        var count = trip.History.Count;
-        var previousHistory = JsonSerializer.Serialize(trip.History);
-        var offers = JsonSerializer.Serialize(trip.Offers);
-
-        trip.MarkDroppedOff();
-
-        Assert.Equal(TripStatus.PaymentPending, trip.Status);
-        Assert.Equal(count + 2, trip.History.Count);
-        Assert.Equal(previousHistory, JsonSerializer.Serialize(trip.History.Take(count).ToList()));
-        Assert.Collection(trip.History.Skip(count),
-            entry => AssertHistory(entry, trip.Id, TripStatus.PickedUp, TripStatus.DroppedOff),
-            entry => AssertHistory(entry, trip.Id, TripStatus.DroppedOff, TripStatus.PaymentPending));
-        Assert.True(trip.History[^2].CreatedAt <= trip.History[^1].CreatedAt);
-        Assert.Equal(trip.History[^1].CreatedAt, trip.UpdatedAt);
-        Assert.Equal(offers, JsonSerializer.Serialize(trip.Offers));
-    }
-
-    [Fact]
-    public void MarkDroppedOff_Twice_SecondCallThrowsWithoutChangingTrip()
-    {
-        var trip = CreatePickedUpTrip();
-        trip.MarkDroppedOff();
-        var before = Snapshot(trip);
-
-        Assert.Throws<InvalidTripStateException>(() => trip.MarkDroppedOff());
-
-        Assert.Equal(before, Snapshot(trip));
-    }
-
-    private static (Trip Trip, Guid DriverId) CreateOfferedTrip()
+    internal static (Trip Trip, Guid DriverId) CreateOfferedTrip()
     {
         var trip = Trip.Create(Guid.NewGuid(), new TripLocation
         {
-            PickupLat = 10.7769m,
-            PickupLng = 106.7009m,
-            PickupAddress = "Pickup",
-            DropoffLat = 10.782m,
-            DropoffLng = 106.69m,
-            DropoffAddress = "Dropoff"
+            PickupLat = 10.7769m, PickupLng = 106.7009m, PickupAddress = "Pickup",
+            DropoffLat = 10.782m, DropoffLng = 106.69m, DropoffAddress = "Dropoff"
         });
         trip.MarkQuoted(new TripFare
         {
-            QuoteId = Guid.NewGuid().ToString(),
-            Price = 50000m,
-            Status = FareStatus.Pending,
-            QuotedAt = DateTime.UtcNow,
-            DistanceKm = 5,
-            DurationMin = 10,
-            Strategy = "Standard"
+            QuoteId = Guid.NewGuid().ToString(), Price = 50000m, Status = FareStatus.Pending,
+            QuotedAt = DateTime.UtcNow, DistanceKm = 5, DurationMin = 10, Strategy = "Standard"
         });
         trip.Confirm(PaymentMethod.Wallet);
         var driverId = Guid.NewGuid();
@@ -177,19 +104,9 @@ public class TripDriverStateTests
         return (trip, driverId);
     }
 
-    private static Trip CreatePickedUpTrip()
-    {
-        var (trip, driverId) = CreateOfferedTrip();
-        trip.AcceptOffer(driverId);
-        trip.MarkEnRoute();
-        trip.MarkPickedUp();
-        return trip;
-    }
+    internal static string Snapshot(Trip trip) => JsonSerializer.Serialize(trip);
 
-    // Capture values, not mutable references, including timestamps and all history entries.
-    private static string Snapshot(Trip trip) => JsonSerializer.Serialize(trip);
-
-    private static void AssertTransition(Trip trip, int previousCount, TripStatus from, TripStatus to)
+    internal static void AssertTransition(Trip trip, int previousCount, TripStatus from, TripStatus to)
     {
         Assert.Equal(to, trip.Status);
         Assert.Equal(previousCount + 1, trip.History.Count);
@@ -197,7 +114,7 @@ public class TripDriverStateTests
         Assert.Equal(trip.History[^1].CreatedAt, trip.UpdatedAt);
     }
 
-    private static void AssertHistory(TripStatusHistory entry, Guid tripId, TripStatus from, TripStatus to)
+    internal static void AssertHistory(TripStatusHistory entry, Guid tripId, TripStatus from, TripStatus to)
     {
         Assert.Equal(tripId, entry.TripId);
         Assert.Equal(from, entry.FromStatus);

@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { places } from '../../data/places';
 import { rememberTrip } from '../../utils/recentTrips';
+import LocationPickerFieldset from '../../components/Rider/LocationPickerFieldset';
 
 export default function BookPage() {
   const navigate = useNavigate();
@@ -29,11 +30,7 @@ export default function BookPage() {
 
   const resolveLocation = (selectedId, custom) => {
     if (selectedId === 'custom') {
-      return {
-        address: custom.address.trim(),
-        lat: Number(custom.lat),
-        lng: Number(custom.lng),
-      };
+      return { address: custom.address.trim(), lat: Number(custom.lat), lng: Number(custom.lng) };
     }
     const found = places.find(place => place.id === selectedId);
     return { address: found.address, lat: found.lat, lng: found.lng };
@@ -70,12 +67,7 @@ export default function BookPage() {
     try {
       const trip = await tripApi.create({ pickup, dropoff });
       if (user?.id && trip?.tripId) {
-        rememberTrip(user.id, {
-          id: trip.tripId,
-          status: trip.status,
-          pickup,
-          dropoff,
-        });
+        rememberTrip(user.id, { id: trip.tripId, status: trip.status, pickup, dropoff });
       }
       navigate(`/rider/trips/${trip.tripId}`);
     } catch (requestError) {
@@ -89,118 +81,25 @@ export default function BookPage() {
     <main>
       <h1>Đặt xe</h1>
       <form onSubmit={handleSubmit}>
-        <fieldset disabled={loading}>
-          <legend>Điểm đón (Pickup)</legend>
-          <div>
-            <label htmlFor="pickup">Chọn địa điểm </label>
-            <select
-              id="pickup"
-              value={pickupId}
-              onChange={event => setPickupId(event.target.value)}
-            >
-              {places.map(place => (
-                <option key={place.id} value={place.id}>
-                  {place.address} ({place.lat}, {place.lng})
-                </option>
-              ))}
-              <option value="custom">-- Tự nhập địa chỉ & tọa độ --</option>
-            </select>
-          </div>
-          {pickupId === 'custom' && (
-            <div>
-              <div>
-                <label>
-                  Địa chỉ đón{' '}
-                  <input
-                    type="text"
-                    size="35"
-                    value={customPickup.address}
-                    onChange={e => setCustomPickup({ ...customPickup, address: e.target.value })}
-                    required
-                  />
-                </label>
-              </div>
-              <div>
-                <label>
-                  Vĩ độ (Lat){' '}
-                  <input
-                    type="number"
-                    step="any"
-                    value={customPickup.lat}
-                    onChange={e => setCustomPickup({ ...customPickup, lat: e.target.value })}
-                    required
-                  />
-                </label>{' '}
-                <label>
-                  Kinh độ (Lng){' '}
-                  <input
-                    type="number"
-                    step="any"
-                    value={customPickup.lng}
-                    onChange={e => setCustomPickup({ ...customPickup, lng: e.target.value })}
-                    required
-                  />
-                </label>
-              </div>
-            </div>
-          )}
-        </fieldset>
-
-        <fieldset disabled={loading}>
-          <legend>Điểm đến (Dropoff)</legend>
-          <div>
-            <label htmlFor="dropoff">Chọn địa điểm </label>
-            <select
-              id="dropoff"
-              value={dropoffId}
-              onChange={event => setDropoffId(event.target.value)}
-            >
-              {places.map(place => (
-                <option key={place.id} value={place.id}>
-                  {place.address} ({place.lat}, {place.lng})
-                </option>
-              ))}
-              <option value="custom">-- Tự nhập địa chỉ & tọa độ --</option>
-            </select>
-          </div>
-          {dropoffId === 'custom' && (
-            <div>
-              <div>
-                <label>
-                  Địa chỉ đến{' '}
-                  <input
-                    type="text"
-                    size="35"
-                    value={customDropoff.address}
-                    onChange={e => setCustomDropoff({ ...customDropoff, address: e.target.value })}
-                    required
-                  />
-                </label>
-              </div>
-              <div>
-                <label>
-                  Vĩ độ (Lat){' '}
-                  <input
-                    type="number"
-                    step="any"
-                    value={customDropoff.lat}
-                    onChange={e => setCustomDropoff({ ...customDropoff, lat: e.target.value })}
-                    required
-                  />
-                </label>{' '}
-                <label>
-                  Kinh độ (Lng){' '}
-                  <input
-                    type="number"
-                    step="any"
-                    value={customDropoff.lng}
-                    onChange={e => setCustomDropoff({ ...customDropoff, lng: e.target.value })}
-                    required
-                  />
-                </label>
-              </div>
-            </div>
-          )}
+        <fieldset disabled={loading} style={{ border: 0, padding: 0, margin: 0 }}>
+          <LocationPickerFieldset
+            legend="Điểm đón (Pickup)"
+            selectId="pickup"
+            addressLabel="Địa chỉ đón"
+            selectedId={pickupId}
+            onSelectChange={setPickupId}
+            custom={customPickup}
+            onCustomChange={setCustomPickup}
+          />
+          <LocationPickerFieldset
+            legend="Điểm đến (Dropoff)"
+            selectId="dropoff"
+            addressLabel="Địa chỉ đến"
+            selectedId={dropoffId}
+            onSelectChange={setDropoffId}
+            custom={customDropoff}
+            onCustomChange={setCustomDropoff}
+          />
         </fieldset>
 
         {error && <p role="alert">{error}</p>}

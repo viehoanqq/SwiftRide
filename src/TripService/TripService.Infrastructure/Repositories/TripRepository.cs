@@ -1,14 +1,12 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SwiftRide.Contracts.Events;
+using TripService.Application.DTOs;
 using TripService.Application.Interfaces;
 using TripService.Domain.Entities;
 using TripService.Domain.Enums;
-using TripService.Infrastructure.Persistence;
-using TripService.Application.Exceptions;
-using Microsoft.Data.SqlClient;
-using System.Text.Json;
-using SwiftRide.Contracts.Events;
 using TripService.Infrastructure.Outbox;
-using TripService.Application.DTOs;
+using TripService.Infrastructure.Persistence;
 
 namespace TripService.Infrastructure.Repositories;
 
@@ -79,32 +77,31 @@ public class TripRepository(TripDbContext db) : ITripRepository
             .OrderByDescending(t => t.CreatedAt)
             .FirstOrDefaultAsync();
 
-    public async Task<IReadOnlyList<Trip>>
-    GetTripsWithPendingOffersForDriverAsync(
+    public async Task<IReadOnlyList<Trip>> GetTripsWithPendingOffersForDriverAsync(
         Guid driverId,
         CancellationToken cancellationToken) =>
-    await WithDetails()
-        .AsNoTracking()
-        .Where(trip =>
-            trip.Status == TripStatus.DriverOffered &&
-            trip.Offers.Any(offer =>
-                offer.DriverId == driverId &&
-                offer.Status == OfferStatus.Pending))
-        .OrderByDescending(trip => trip.CreatedAt)
-        .ThenBy(trip => trip.Id)
-        .ToListAsync(cancellationToken);
+        await WithDetails()
+            .AsNoTracking()
+            .Where(trip =>
+                trip.Status == TripStatus.DriverOffered &&
+                trip.Offers.Any(offer =>
+                    offer.DriverId == driverId &&
+                    offer.Status == OfferStatus.Pending))
+            .OrderByDescending(trip => trip.CreatedAt)
+            .ThenBy(trip => trip.Id)
+            .ToListAsync(cancellationToken);
 
     public Task<Trip?> GetActiveByDriverAsync(
-    Guid driverId,
-    CancellationToken cancellationToken) =>
-    WithDetails()
-        .Where(trip =>
-            !FinishedStatuses.Contains(trip.Status) &&
-            trip.Offers.Any(offer =>
-                offer.DriverId == driverId &&
-                offer.Status == OfferStatus.Accepted))
-        .OrderByDescending(trip => trip.UpdatedAt)
-        .FirstOrDefaultAsync(cancellationToken);
+        Guid driverId,
+        CancellationToken cancellationToken) =>
+        WithDetails()
+            .Where(trip =>
+                !FinishedStatuses.Contains(trip.Status) &&
+                trip.Offers.Any(offer =>
+                    offer.DriverId == driverId &&
+                    offer.Status == OfferStatus.Accepted))
+            .OrderByDescending(trip => trip.UpdatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task SaveChangesAsync()
     {
@@ -118,48 +115,8 @@ public class TripRepository(TripDbContext db) : ITripRepository
             await db.SaveChangesAsync();
             return;
         }
-        // Serialize driver assignments and commit Trip, offer and history together.
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        try
-        {
-            // Serialize assignments across different Trip rows for the same driver.
-            var assignments = changed.Select(trip => new
-            {
-                Trip = trip,
-                DriverId = trip.Offers.Single(o => o.Status == OfferStatus.Accepted).DriverId
-            }).OrderBy(x => x.DriverId).ToList();
-            foreach (var assignment in assignments)
-            {
-                var resource = $"driver-assignment:{assignment.DriverId:D}";
-                await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    DECLARE @result int;
-                    EXEC @result = sys.sp_getapplock @Resource={resource},
-                        @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=5000;
-                    IF @result < 0 THROW 51000, 'Driver assignment lock unavailable.', 1;
-                    """);
-                if (assignment.Trip.Status == TripStatus.DriverAccepted &&
-                    await db.Trips.AnyAsync(t => t.Id != assignment.Trip.Id &&
-                        (t.Status == TripStatus.DriverAccepted || t.Status == TripStatus.EnRoute ||
-                         t.Status == TripStatus.PickedUp || t.Status == TripStatus.DroppedOff ||
-                         t.Status == TripStatus.PaymentPending) &&
-                        t.Offers.Any(o => o.DriverId == assignment.DriverId && o.Status == OfferStatus.Accepted)))
-                    throw new ConflictException("DRIVER_BUSY", "Tài xế đã nhận một chuyến khác.");
-            }
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
-        }
-        catch (SqlException ex) when (ex.Number == 51000)
-        {
-            await transaction.RollbackAsync();
-            db.ChangeTracker.Clear();
-            throw new ConflictException("DRIVER_BUSY", "Đang có yêu cầu cập nhật tài xế khác. Vui lòng thử lại.");
-        }
-        catch
-        {
-            await transaction.RollbackAsync();
-            db.ChangeTracker.Clear();
-            throw;
-        }
+
+        await DriverAssignmentLockCommitter.SaveWithDriverAssignmentLocksAsync(db, changed);
     }
 
     // Trip là aggregate root: luôn load kèm các bảng con, tránh Fare/History bị null khi dùng

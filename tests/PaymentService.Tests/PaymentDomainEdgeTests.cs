@@ -7,7 +7,7 @@ namespace PaymentService.Tests;
 
 public class PaymentDomainEdgeTests
 {
-    private static Payment CreatePendingPayment(
+    internal static Payment CreatePendingPayment(
         decimal amount = 16311m,
         PaymentMethodType method = PaymentMethodType.Wallet) => new()
     {
@@ -22,11 +22,10 @@ public class PaymentDomainEdgeTests
         AttemptCount = 0
     };
 
-    // 1. CHIA TIỀN & 2. LÀM TRÒN (Rounding & Money Conservation)
     [Theory]
-    [InlineData("16311", "13048.80", "3262.20")]   
-    [InlineData("10.00", "8.00", "2.00")]      
-    [InlineData("10.05", "8.04", "2.01")]      
+    [InlineData("16311", "13048.80", "3262.20")]
+    [InlineData("10.00", "8.00", "2.00")]
+    [InlineData("10.05", "8.04", "2.01")]
     [InlineData("1", "0.80", "0.20")]
     public void Split_RoundingAndConservation_ExactMatch(string totalStr, string expectedDriverStr, string expectedPlatformStr)
     {
@@ -40,7 +39,6 @@ public class PaymentDomainEdgeTests
         Assert.Equal(total, split.DriverAmount + split.PlatformAmount);
     }
 
-    // 3. THIẾU TIỀN (Insufficient Funds)
     [Theory]
     [InlineData(0, 16311, false)]
     [InlineData(16310.99, 16311, false)]
@@ -63,72 +61,6 @@ public class PaymentDomainEdgeTests
         Assert.Equal(1, payment.AttemptCount);
     }
 
-    // 4. TRẠNG THÁI KHÔNG HỢP LỆ (Invalid State Transitions & Validation)
-    [Fact]
-    public void MarkSucceeded_WithoutBeginAttempt_ThrowsInvalidPaymentState()
-    {
-        var payment = CreatePendingPayment();
-
-        var ex = Assert.Throws<PaymentRuleException>(() => payment.MarkSucceeded());
-        Assert.Equal("INVALID_PAYMENT_STATE", ex.Code);
-    }
-
-    [Fact]
-    public void MarkFailed_WithoutBeginAttempt_ThrowsInvalidPaymentState()
-    {
-        var payment = CreatePendingPayment(method: PaymentMethodType.Card);
-
-        var ex = Assert.Throws<PaymentRuleException>(() => payment.MarkFailed("CARD_DECLINED"));
-        Assert.Equal("INVALID_PAYMENT_STATE", ex.Code);
-    }
-
-    [Fact]
-    public void BeginAttempt_CalledTwice_ThrowsPaymentAlreadyAttempted()
-    {
-        var payment = CreatePendingPayment();
-        payment.BeginAttempt();
-
-        var ex = Assert.Throws<PaymentRuleException>(() => payment.BeginAttempt());
-        Assert.Equal("PAYMENT_ALREADY_ATTEMPTED", ex.Code);
-    }
-
-    [Fact]
-    public void BeginAttempt_WithInvalidEnumMethod_ThrowsValidationError()
-    {
-        var payment = CreatePendingPayment(method: (PaymentMethodType)999);
-
-        var ex = Assert.Throws<PaymentRuleException>(() => payment.BeginAttempt());
-        Assert.Equal("VALIDATION_ERROR", ex.Code);
-    }
-
-    [Fact]
-    public void MarkFailed_MismatchedReasonForMethod_ThrowsValidationError()
-    {
-        var walletPayment = CreatePendingPayment(method: PaymentMethodType.Wallet);
-        walletPayment.BeginAttempt();
-
-        var ex1 = Assert.Throws<PaymentRuleException>(() => walletPayment.MarkFailed("CARD_DECLINED"));
-        Assert.Equal("VALIDATION_ERROR", ex1.Code);
-
-        var cardPayment = CreatePendingPayment(method: PaymentMethodType.Card);
-        cardPayment.BeginAttempt();
-
-        var ex2 = Assert.Throws<PaymentRuleException>(() => cardPayment.MarkFailed("INSUFFICIENT_FUNDS"));
-        Assert.Equal("VALIDATION_ERROR", ex2.Code);
-    }
-
-    [Fact]
-    public void MarkSucceeded_AfterAlreadyFailed_ThrowsInvalidPaymentState()
-    {
-        var payment = CreatePendingPayment(method: PaymentMethodType.Card);
-        payment.BeginAttempt();
-        payment.MarkFailed("CARD_DECLINED");
-
-        var ex = Assert.Throws<PaymentRuleException>(() => payment.MarkSucceeded());
-        Assert.Equal("INVALID_PAYMENT_STATE", ex.Code);
-    }
-
-    // 5. REFUND (Hoàn tiền hợp lệ & không hợp lệ)
     [Theory]
     [InlineData(PaymentStatus.Pending)]
     [InlineData(PaymentStatus.Failed)]

@@ -14,10 +14,8 @@ public class TripCreateAndCurrentTests
     private readonly Mock<IMatchingClient> _matchingClient = new();
     private readonly TripAppService _service;
 
-    public TripCreateAndCurrentTests()
-    {
+    public TripCreateAndCurrentTests() =>
         _service = new TripAppService(_tripRepository.Object, Mock.Of<IDriverStatusClient>());
-    }
 
     [Fact]
     public async Task CreateAsync_PersistsRequestedAndOutboxWithoutCallingMatching()
@@ -56,45 +54,30 @@ public class TripCreateAndCurrentTests
     public async Task CreateAsync_ShouldThrowConflict_WhenRiderAlreadyHasActiveTrip()
     {
         var riderId = Guid.NewGuid();
-        _tripRepository.Setup(repository => repository.GetActiveByRiderAsync(riderId))
-            .ReturnsAsync(Trip.Create(riderId, CreateLocation()));
+        _tripRepository.Setup(r => r.GetActiveByRiderAsync(riderId)).ReturnsAsync(Trip.Create(riderId, CreateLocation()));
 
-        var exception = await Assert.ThrowsAsync<ConflictException>(
-            () => _service.CreateAsync(riderId, ValidRequest()));
+        var exception = await Assert.ThrowsAsync<ConflictException>(() => _service.CreateAsync(riderId, ValidRequest()));
 
         Assert.Equal("ACTIVE_TRIP_EXISTS", exception.Code);
         Assert.Equal(409, exception.StatusCode);
-        _matchingClient.Verify(client => client.GetQuoteAsync(
-            It.IsAny<Guid>(),
-            It.IsAny<GeoPointDto>(),
-            It.IsAny<GeoPointDto>()), Times.Never);
-        _tripRepository.Verify(repository => repository.AddAsync(It.IsAny<Trip>()), Times.Never);
+        _matchingClient.Verify(c => c.GetQuoteAsync(It.IsAny<Guid>(), It.IsAny<GeoPointDto>(), It.IsAny<GeoPointDto>()), Times.Never);
+        _tripRepository.Verify(r => r.AddAsync(It.IsAny<Trip>()), Times.Never);
     }
 
     [Fact]
     public async Task CreateAsync_ShouldRejectInvalidCoordinates()
     {
-        var request = ValidRequest() with
-        {
-            Pickup = new LocationDto(double.NaN, 106.6, "Pickup")
-        };
-
-        await Assert.ThrowsAsync<ValidationException>(() =>
-            _service.CreateAsync(Guid.NewGuid(), request));
-
-        _tripRepository.Verify(repository => repository.GetActiveByRiderAsync(It.IsAny<Guid>()), Times.Never);
+        var request = ValidRequest() with { Pickup = new LocationDto(double.NaN, 106.6, "Pickup") };
+        await Assert.ThrowsAsync<ValidationException>(() => _service.CreateAsync(Guid.NewGuid(), request));
+        _tripRepository.Verify(r => r.GetActiveByRiderAsync(It.IsAny<Guid>()), Times.Never);
     }
 
     [Fact]
     public async Task GetCurrentAsync_ShouldReturnNull_WhenRiderHasNoActiveTrip()
     {
         var riderId = Guid.NewGuid();
-        _tripRepository.Setup(repository => repository.GetActiveByRiderAsync(riderId))
-            .ReturnsAsync((Trip?)null);
-
-        var response = await _service.GetCurrentAsync(riderId);
-
-        Assert.Null(response);
+        _tripRepository.Setup(r => r.GetActiveByRiderAsync(riderId)).ReturnsAsync((Trip?)null);
+        Assert.Null(await _service.GetCurrentAsync(riderId));
     }
 
     [Fact]
@@ -104,16 +87,10 @@ public class TripCreateAndCurrentTests
         var trip = Trip.Create(riderId, CreateLocation());
         trip.MarkQuoted(new TripFare
         {
-            QuoteId = "quote-current",
-            Price = 42000m,
-            DistanceKm = 4.5,
-            DurationMin = 9,
-            Strategy = "Standard",
-            Status = FareStatus.Pending,
-            QuotedAt = DateTime.UtcNow
+            QuoteId = "quote-current", Price = 42000m, DistanceKm = 4.5, DurationMin = 9,
+            Strategy = "Standard", Status = FareStatus.Pending, QuotedAt = DateTime.UtcNow
         });
-        _tripRepository.Setup(repository => repository.GetActiveByRiderAsync(riderId))
-            .ReturnsAsync(trip);
+        _tripRepository.Setup(r => r.GetActiveByRiderAsync(riderId)).ReturnsAsync(trip);
 
         var response = await _service.GetCurrentAsync(riderId);
 
@@ -125,31 +102,17 @@ public class TripCreateAndCurrentTests
         Assert.Equal(42000m, response.Fare!.Price);
         Assert.Equal("Pending", response.Fare.Status);
         Assert.Null(response.Driver);
-        Assert.Collection(
-            response.History,
-            history =>
-            {
-                Assert.Null(history.From);
-                Assert.Equal("Requested", history.To);
-            },
-            history =>
-            {
-                Assert.Equal("Requested", history.From);
-                Assert.Equal("Quoted", history.To);
-            });
+        Assert.Collection(response.History,
+            h => { Assert.Null(h.From); Assert.Equal("Requested", h.To); },
+            h => { Assert.Equal("Requested", h.From); Assert.Equal("Quoted", h.To); });
     }
 
     private static CreateTripRequest ValidRequest() => new(
-        new LocationDto(10.7, 106.6, "Pickup"),
-        new LocationDto(10.8, 106.7, "Dropoff"));
+        new LocationDto(10.7, 106.6, "Pickup"), new LocationDto(10.8, 106.7, "Dropoff"));
 
     private static TripLocation CreateLocation() => new()
     {
-        PickupLat = 10.7m,
-        PickupLng = 106.6m,
-        PickupAddress = "Pickup",
-        DropoffLat = 10.8m,
-        DropoffLng = 106.7m,
-        DropoffAddress = "Dropoff"
+        PickupLat = 10.7m, PickupLng = 106.6m, PickupAddress = "Pickup",
+        DropoffLat = 10.8m, DropoffLng = 106.7m, DropoffAddress = "Dropoff"
     };
 }

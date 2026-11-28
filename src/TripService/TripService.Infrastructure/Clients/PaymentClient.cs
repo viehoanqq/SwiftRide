@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using SwiftRide.Contracts.Payments;
 using TripService.Application.Exceptions;
 using TripService.Application.Interfaces;
@@ -9,12 +8,12 @@ namespace TripService.Infrastructure.Clients;
 
 public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
 {
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(3);
+    private readonly PaymentHttpExecutor _executor = new(httpClient);
 
     public async Task<WalletBalanceResponse> GetRiderBalanceAsync(Guid riderId, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/internal/wallets/{riderId:D}/balance");
-        return await SendAsync(request, cancellationToken, async (response, ct) =>
+        return await _executor.SendAsync(request, cancellationToken, async (response, ct) =>
         {
             if (response.StatusCode == HttpStatusCode.NotFound)
                 throw new ConflictException("WALLET_NOT_READY", "Ví chưa sẵn sàng. Vui lòng thử lại sau.");
@@ -43,7 +42,7 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
         };
         httpRequest.Headers.TryAddWithoutValidation(PaymentProtocol.IdempotencyHeader, request.IdempotencyKey);
 
-        return await SendAsync(httpRequest, cancellationToken, async (response, ct) =>
+        return await _executor.SendAsync(httpRequest, cancellationToken, async (response, ct) =>
         {
             if (response.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.OK))
             {
@@ -77,7 +76,7 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
             HttpMethod.Get,
             $"/payments/by-trip/{tripId:D}");
 
-        return await SendAsync<PaymentDetailResponse?>(httpRequest, cancellationToken, async (response, ct) =>
+        return await _executor.SendAsync<PaymentDetailResponse?>(httpRequest, cancellationToken, async (response, ct) =>
         {
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return null;
@@ -110,7 +109,7 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
             throw new ValidationException("Refund key không hợp lệ.");
         using var request = new HttpRequestMessage(HttpMethod.Get,
             $"/payments/refunds/by-key/{Uri.EscapeDataString(idempotencyKey)}");
-        return await SendAsync<RefundReceiptStatusResponse?>(request, cancellationToken,
+        return await _executor.SendAsync<RefundReceiptStatusResponse?>(request, cancellationToken,
             async (response, ct) =>
             {
                 if (response.StatusCode == HttpStatusCode.NotFound) return null;
@@ -126,54 +125,5 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
                         "Payment trả về refund receipt không hợp lệ.");
                 return receipt;
             });
-    }
-
-    private async Task<T> SendAsync<T>(
-        HttpRequestMessage httpRequest,
-        CancellationToken cancellationToken,
-        Func<HttpResponseMessage, CancellationToken, Task<T>> handleResponse)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(RequestTimeout);
-
-        try
-        {
-            using var response = await httpClient.SendAsync(
-                httpRequest,
-                HttpCompletionOption.ResponseHeadersRead,
-                timeout.Token);
-            return await handleResponse(response, timeout.Token);
-        }
-        catch (OperationCanceledException)
-            when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new DownstreamException(
-                504,
-                PaymentErrorCodes.PaymentTimeout,
-                "Payment không phản hồi trong thời gian cho phép.");
-        }
-        catch (HttpRequestException)
-        {
-            throw new DownstreamException(
-                502,
-                PaymentErrorCodes.PaymentUnavailable,
-                "Không thể kết nối đến Payment.");
-        }
-        catch (JsonException)
-        {
-            throw new DownstreamException(
-                502,
-                PaymentErrorCodes.InvalidPaymentResponse,
-                "Payment trả về JSON không hợp lệ.");
-        }
-        catch (NotSupportedException)
-        {
-            throw new DownstreamException(
-                502,
-                PaymentErrorCodes.InvalidPaymentResponse,
-                "Định dạng phản hồi Payment không hợp lệ.");
-        }
     }
 }
