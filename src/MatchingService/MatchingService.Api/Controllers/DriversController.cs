@@ -1,3 +1,4 @@
+using MatchingService.Api.Security;
 using MatchingService.Application.DTOs;
 using MatchingService.Application.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -6,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MatchingService.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = "DriverStatusSync")]
+[Authorize(Policy = MatchingSecurity.DriverStatusSyncPolicy)]
 [Route("drivers")]
 public class DriversController(DriverAppService driverAppService) : ControllerBase
 {

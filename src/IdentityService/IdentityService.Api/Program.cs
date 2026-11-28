@@ -1,26 +1,21 @@
-using IdentityService.Infrastructure;
-using IdentityService.Api.Middleware;              // thÃªm
-using IdentityService.Application.Services;  
+﻿using IdentityService.Infrastructure;
+using IdentityService.Api.Middleware;
+using IdentityService.Api.Security;
+using IdentityService.Application.Services;
 using IdentityService.Infrastructure.Persistence;
 using IdentityService.Application.Interfaces;
-
-using System.Text;                                       // thÃªm
-using Microsoft.AspNetCore.Authentication.JwtBearer;     // thÃªm
-using Microsoft.IdentityModel.Tokens;                    // thÃªm
-using Microsoft.OpenApi; 
+using Microsoft.OpenApi;
 
 SwiftRide.Messaging.DotEnvLoader.Load();
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
-builder.Services.AddScoped<AuthAppService>();          // â† thÃªm
+builder.Services.AddScoped<AuthAppService>();         
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
 
-
-// â† Sá»¬A: thÃªm nÃºt "Authorize" vÃ o Swagger Ä‘á»ƒ dÃ¡n token khi test
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -37,48 +32,7 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 
-var jwt = builder.Configuration.GetSection("Jwt");
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.MapInboundClaims = false;
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidIssuer = jwt["Issuer"],
-            ValidAudience = jwt["Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Key"]!)),
-            ClockSkew = TimeSpan.FromSeconds(30),
-            NameClaimType = "name",
-            RoleClaimType = "role"
-        };
-        options.Events = new JwtBearerEvents
-{
-    OnForbidden = async context =>
-    {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-
-        await context.Response.WriteAsJsonAsync(new
-        {
-            code = "FORBIDDEN",
-            message = "Bạn không có quyền thực hiện thao tác này."
-        });
-    },
-    OnChallenge = async context =>
-    {
-        context.HandleResponse();
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        context.Response.Headers.WWWAuthenticate = "Bearer";
-        var (code, message) = context.AuthenticateFailure switch
-        {
-            SecurityTokenExpiredException => ("TOKEN_EXPIRED", "Phiên đăng nhập đã hết hạn."),
-            not null => ("TOKEN_INVALID", "Token không hợp lệ."),
-            _ => ("UNAUTHORIZED", "Bạn cần đăng nhập để thực hiện thao tác này.")
-        };
-        await context.Response.WriteAsJsonAsync(new { code, message });
-    }
-};
-    });
-builder.Services.AddAuthorization();
+builder.Services.AddIdentitySecurity(builder.Configuration);
 
 
 

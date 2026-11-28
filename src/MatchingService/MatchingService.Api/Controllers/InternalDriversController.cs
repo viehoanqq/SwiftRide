@@ -1,3 +1,4 @@
+using MatchingService.Api.Security;
 using MatchingService.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,7 @@ namespace MatchingService.Api.Controllers;
 
 [ApiController]
 [Route("internal/drivers")]
-[Authorize(Policy = "DriverRegistration")]
+[Authorize(Policy = MatchingSecurity.DriverRegistrationPolicy)]
 public class InternalDriversController(DriverAppService drivers) : ControllerBase
 {
     [HttpPut("{driverId:guid}")]

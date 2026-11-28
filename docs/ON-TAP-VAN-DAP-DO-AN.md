@@ -120,7 +120,7 @@ Cả 4 service nghiệp vụ đều tuân theo cấu trúc 4 project, chiều ph
 **Trả lời:**
 1. **Tách `SwiftRide.Contracts` vs `SwiftRide.Messaging`:**
    - `SwiftRide.Contracts` (`src/BuildingBlocks/SwiftRide.Contracts`): **0 NuGet Dependencies**, chỉ chứa hợp đồng giao tiếp thuần C# (`QueueNames.cs`, `IIntegrationEvent`, Event records, `PaymentContracts.cs`, `PaymentProtocol`, `WalletBalanceResponse`). Nhờ vậy tầng `*.Application` tham chiếu được Contracts mà vẫn giữ Clean Architecture (không dính MassTransit/RabbitMQ).
-   - `SwiftRide.Messaging` (`src/BuildingBlocks/SwiftRide.Messaging`): chứa hạ tầng RabbitMQ, MassTransit filters, Correlation middleware và Service logs — chỉ gắn cho `*.Api` và `*.Infrastructure`.
+   - `SwiftRide.Messaging` (`src/BuildingBlocks/SwiftRide.Messaging`): chứa hạ tầng RabbitMQ, MassTransit filters, Correlation middleware, Service logs và **base JWT Authentication dùng chung** (`JwtAuthenticationExtensions.cs`: validate fail-fast lúc startup bằng `ValidateOnStart()` yêu cầu `Jwt:Key >= 32 bytes`, khóa cứng `HmacSha256`, giữ nguyên claims `sub`/`name`/`role` với `MapInboundClaims = false`, và chuẩn hóa JSON `401`/`403` qua `OnChallenge`/`OnForbidden`) — chỉ gắn cho `*.Api` và `*.Infrastructure`. Mỗi service chỉ việc tạo 1 file `*Security.cs` (`IdentitySecurity.cs`, `MatchingSecurity.cs`, `TripSecurity.cs`, `PaymentSecurity.cs`) để gọi `AddSwiftRideJwtAuthentication` và khai báo Authorization Policies riêng.
 2. **Metadata truy vết chuẩn (`src/BuildingBlocks/SwiftRide.Contracts/Events/EventMetadata.cs`):**
    Mọi Integration Event cài đặt `IIntegrationEvent` với 5 trường bắt buộc:
    - `EventId`: khóa idempotency cho bảng/bộ đệm `ProcessedMessages` ở phía Consumer.
@@ -191,8 +191,8 @@ Cả 4 service nghiệp vụ đều tuân theo cấu trúc 4 project, chiều ph
 **Trả lời:**
 1. **Chống tự đăng ký làm Admin:** Trong `AuthAppService.RegisterAsync`, `request.Role.Trim().ToLower()` qua biểu thức `switch` **chỉ chấp nhận `"rider"` hoặc `"driver"`**. Bất kỳ role nào khác (như `"admin"`) đều bị từ chối với `ValidationException` (`400`).
 2. **Chặn tài khoản bị vô hiệu hóa (`IsActive = false`):** Trong `LoginAsync`, sau khi kiểm tra mật khẩu đúng, kiểm tra `if (!user.IsActive)` → ném `ForbiddenException("ACCOUNT_LOCKED")` (`403`).
-3. **Đồng bộ Claim JWT chuẩn (`IdentityService.Api/Program.cs`):**
-   - Tắt map claim cũ của .NET (`JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear()`, `MapInboundClaims = false`), gán `NameClaimType = "name"`, `RoleClaimType = "role"`, `ClockSkew = TimeSpan.FromSeconds(30)`.
+3. **Cấu hình JWT chuẩn hóa (`src/IdentityService/IdentityService.Api/Security/IdentitySecurity.cs` → `JwtAuthenticationExtensions.cs`):**
+   - Gọi `services.AddSwiftRideJwtAuthentication(configuration)` để bật `MapInboundClaims = false`, `NameClaimType = "name"`, `RoleClaimType = "role"`, `ClockSkew = TimeSpan.FromSeconds(30)`, khóa cứng `ValidAlgorithms = [SecurityAlgorithms.HmacSha256]`, `Jwt:Key >= 32 bytes` (`ValidateOnStart`) và trả JSON chuẩn cho `401`/`403`.
 4. **Cơ chế `AdminBootstrapper` an toàn (`src/IdentityService/IdentityService.Infrastructure/Persistence/AdminBootstrapper.cs`):**
    - Chạy lúc startup sau `MigrateDatabaseAsync()`.
    - Nếu không cấu hình tài khoản Admin trong biến môi trường (`AdminBootstrap:Phone/Password`), hệ thống **tự động vô hiệu hóa (`IsActive = false`) tài khoản Admin demo cố định (`33333333-...-01`)** để tránh lộ tài khoản quản trị mặc định khi lên môi trường thật.
@@ -279,7 +279,7 @@ Cả 4 service nghiệp vụ đều tuân theo cấu trúc 4 project, chiều ph
      - Lưu `LastTripEventAt` (chuẩn hóa về độ chính xác millisecond BSON qua `ToMongoPrecision`). Filter luôn yêu cầu `LastTripEventAt == null || LastTripEventAt < occurredAt` để sự kiện cũ hơn không ghi đè sự kiện mới hơn.
      - Khi `TripClosed` chạy, ghi `tripId` vào mảng **`ClosedTripIds` (`$addToSet`)**. `ApplyTripAcceptedAsync` kiểm tra `f.Ne("closedTripIds", tripId)` nên `TripAccepted` đến sau khi chuyến đã đóng luôn bị vô hiệu hóa.
      - `ApplyTripClosedAsync` chỉ giải phóng về `Available` nếu khớp **`StatusTripId == tripId`** (hoặc `null` cho dữ liệu legacy), nên `TripClosed` trễ của chuyến A không thể vô tình giải phóng tài xế đang chạy chuyến B!
-2. **Bảo mật API (`MatchingService.Api/Program.cs`):**
+2. **Bảo mật API (`src/MatchingService/MatchingService.Api/Security/MatchingSecurity.cs`):**
    - `[Authorize(Roles = "Driver")]` cho `DriverAvailabilityController` (`/availability/*`).
    - Service Policy **`DriverRegistration`** (`sub = "identity-service"`, `scope = "drivers:register"`) bảo vệ `InternalDriversController` (`PUT /internal/drivers/{driverId}`).
    - Service Policy **`DriverStatusSync`** (`sub = "trip-service"`, `scope = "drivers:status"`) bảo vệ `DriversController` (`PUT /drivers/{id}/status`).
@@ -409,8 +409,8 @@ Xem `src/TripService/TripService.Api/Controllers/TripController.cs` và `src/Tri
 
 **Trả lời:**
 1. **Fail-Closed & Cấu hình JWT chặt chẽ (`src/PaymentService/PaymentService.Api/Security/PaymentSecurity.cs` & `Program.cs`):**
-   - `FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build()`: mọi endpoint không gắn `[AllowAnonymous]` mặc định đều bị chặn nếu chưa đăng nhập.
-   - Bắt buộc `Jwt:Key` dài ít nhất **32 bytes** (`>= 256-bit` cho HMAC-SHA256), khóa cứng `ValidAlgorithms = [SecurityAlgorithms.HmacSha256]` (chống algorithm confusion/none), tùy chỉnh `OnChallenge` (401 + `WWW-Authenticate: Bearer`) và `OnForbidden` (403).
+   - Dùng chung `services.AddSwiftRideJwtAuthentication(configuration)` (bắt buộc `Jwt:Key >= 32 bytes` qua `ValidateOnStart`, khóa cứng `HmacSha256`, chuẩn hóa `OnChallenge` 401 + `WWW-Authenticate: Bearer` và `OnForbidden` 403).
+   - Thiết lập `FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build()`: mọi endpoint không gắn `[AllowAnonymous]` mặc định đều bị chặn nếu chưa đăng nhập.
 2. **Tách bạch 2 hệ thống Policy (`PaymentSecurity.cs`):**
    - **User Policies:** `RiderPolicy` (`PaymentRider`), `WalletPolicy` (`PaymentWallet` — Rider hoặc Driver), `ByTripPolicy` (`PaymentByTrip` — User hoặc Service có `payments:read`).
    - **Service Policies:** kiểm tra bắt buộc `sub == "trip-service"` (hoặc `"identity-service"` đối với ví mới) kèm đúng scope:
