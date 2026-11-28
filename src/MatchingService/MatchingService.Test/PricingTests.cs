@@ -15,7 +15,7 @@ public class PricingTests
     [InlineData(1.0, 1.0, "Standard", 71500)]
     [InlineData(1.5, 1.0, "Surge", 104500)]
     [InlineData(1.0, 0.8, "Promo", 57200)]
-    [InlineData(1.5, 0.8, "Surge", 83600)]
+    [InlineData(1.5, 0.8, "Surge", 104500)]
     public void SelectAndCalculate_ReturnExpectedPrice(
         double surge,
         double discount,

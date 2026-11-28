@@ -5,7 +5,9 @@ internal static class PricingCalculator
     internal static decimal Calculate(
         double distanceKm,
         double durationMin,
-        PricingParameters p)
+        PricingParameters p,
+        bool applySurge,
+        bool applyPromo)
     {
         ArgumentNullException.ThrowIfNull(p);
 
@@ -22,9 +24,12 @@ internal static class PricingCalculator
                 "Tham số tính giá không hợp lệ.", nameof(p));
         }
 
+        var surge = applySurge ? p.S : 1m;
+        var promo = applyPromo ? p.Eta : 1m;
+
         return ((p.Cd * (decimal)distanceKm
                 + p.Ct * (decimal)durationMin)
-                * p.S + p.Cm)
-                * p.Eta * (1 + p.Tax);
+                * surge + p.Cm)
+                * promo * (1 + p.Tax);
     }
 }

@@ -237,10 +237,12 @@ Cả 4 service nghiệp vụ đều tuân theo cấu trúc 4 project, chiều ph
 **Trả lời:**
 1. **Strategy Pattern (`src/MatchingService/MatchingService.Domain/Pricing/`):**
    - `IPricingStrategy`: interface khai báo `string Name` và `decimal Calculate(double distanceKm, double durationMin, PricingParameters parameters)`.
-   - 3 chiến lược cài đặt: `StandardPricing` (`"Standard"`), `SurgePricing` (`"Surge"`), `PromoPricing` (`"Promo"`).
-   - Cả 3 gọi chung công thức thuần túy ở `PricingCalculator.Calculate`:
-     $$\text{Price} = ((C_d \times \text{distanceKm} + C_t \times \text{durationMin}) \times S + C_m) \times \eta \times (1 + \text{Tax})$$
-     Có sẵn kiểm tra biên (`distanceKm >= 0`, `durationMin >= 0`, `S >= 1`, `0 <= Eta <= 1`, `Cd/Ct/Cm/Tax >= 0`).
+   - 3 chiến lược có luật tính tách biệt nhưng vẫn kiểm tra chung tập biên tham số (`distanceKm >= 0`, `durationMin >= 0`, `S >= 1`, `0 <= Eta <= 1`, `Cd/Ct/Cm/Tax >= 0`) qua `PricingCalculator.Calculate`:
+     - `StandardPricing` (`"Standard"`): tính giá chuẩn, luôn cố định `S = 1`, `Eta = 1`.
+     - `SurgePricing` (`"Surge"`): tính phụ phí cao điểm theo `S`, không áp giảm giá (`Eta = 1`).
+     - `PromoPricing` (`"Promo"`): áp giảm giá theo `Eta` trên giá chuẩn, không tính surge (`S = 1`).
+   - Công thức tổng quát theo hệ số hiệu lực $(\text{surge}, \text{promo})$ của từng chiến lược:
+     $$\text{Price} = ((C_d \times \text{distanceKm} + C_t \times \text{durationMin}) \times \text{surge} + C_m) \times \text{promo} \times (1 + \text{Tax})$$
 2. **Selector Pattern (`src/MatchingService/MatchingService.Application/Services/PricingStrategySelector.cs`):**
    - `Select(PricingParameters p)`: nếu `p.S > 1` → chọn `SurgePricing`; nếu `p.Eta < 1` → chọn `PromoPricing`; mặc định → chọn `StandardPricing`.
 3. **Tính khoảng cách Haversine (`src/MatchingService/MatchingService.Domain/Entities/GeoPoint.cs`):**
