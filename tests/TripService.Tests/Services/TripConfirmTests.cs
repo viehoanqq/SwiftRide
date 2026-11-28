@@ -12,7 +12,6 @@ namespace TripService.Tests.Services;
 public class TripConfirmTests
 {
     private readonly Mock<ITripRepository> _mockTripRepo = new();
-    private readonly Mock<IMatchingClient> _mockMatchingClient = new();
     private readonly Mock<IPaymentClient> _payment = new();
     private readonly TripAppService _service;
 
@@ -20,15 +19,7 @@ public class TripConfirmTests
     {
         _payment.Setup(x => x.GetRiderBalanceAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid id, CancellationToken _) => new SwiftRide.Contracts.Payments.WalletBalanceResponse(id, 100000m));
-        _service = new TripAppService(_mockTripRepo.Object, Mock.Of<IDriverStatusClient>(), paymentClient: _payment.Object);
-        _mockMatchingClient
-            .Setup(client => client.MatchAsync(It.IsAny<MatchDriverRequest>()))
-            .ReturnsAsync(new MatchDriverResult(
-                Guid.NewGuid().ToString(),
-                "Driver",
-                "Available",
-                1.2,
-                new GeoPointDto(10.77, 106.69)));
+        _service = new TripAppService(_mockTripRepo.Object, paymentClient: _payment.Object);
     }
 
     private static Trip CreateSampleQuotedTrip(Guid riderId)
@@ -164,7 +155,6 @@ public class TripConfirmTests
         Assert.Equal(TripStatus.FindingDriver, trip.History[^1].ToStatus);
         _mockTripRepo.Verify(r => r.AddOutboxEvent(It.Is<SwiftRide.Contracts.Events.IIntegrationEvent>(
             e => e is SwiftRide.Contracts.Events.MatchRequested && e.CorrelationId == tripId)), Times.Once);
-        _mockMatchingClient.VerifyNoOtherCalls();
         _mockTripRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
     }
 
@@ -196,7 +186,6 @@ public class TripConfirmTests
         _mockTripRepo.Verify(r => r.AddOutboxEvent(It.IsAny<SwiftRide.Contracts.Events.IIntegrationEvent>()), Times.Once);
         var cancelled = await _service.ConfirmAsync(trip.Id, riderId, new(false, null));
         Assert.Equal("Cancelled", cancelled.Status);
-        _mockMatchingClient.VerifyNoOtherCalls();
     }
 
     [Fact]

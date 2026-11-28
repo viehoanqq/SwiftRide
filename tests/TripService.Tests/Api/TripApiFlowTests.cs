@@ -120,8 +120,6 @@ public class TripApiFlowTests
         Assert.Equal(app.Driver, completed.DriverId);
         Assert.Equal(50000m, completed.Amount);
         Assert.Equal(ContractPaymentMethod.WALLET, completed.PaymentMethod);
-        app.PaymentClient.Verify(p => p.CreateAsync(It.IsAny<CreatePaymentRequest>(), It.IsAny<CancellationToken>()), Times.Never);
-        app.StatusClient.Verify(c => c.SetTripStatusAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DriverAvailabilityStatus>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.Equal(id, (await driver.GetFromJsonAsync<TripDetailDto>("/drivers/me/current-trip"))!.Id);
         Assert.Equal(id, (await rider.GetFromJsonAsync<TripDetailDto>("/trips/me/current"))!.Id);
     }
@@ -143,8 +141,6 @@ public class TripApiFlowTests
         Assert.Single((await second.GetFromJsonAsync<List<DriverOfferDto>>("/drivers/me/offers"))!);
         await AssertState(await second.PostAsync($"/trips/{id}/driver-reject", null), "Failed");
         Assert.All(app.Store.Committed[id].Offers, o => Assert.Equal(OfferStatus.Rejected, o.Status));
-        app.Matching.Verify(c => c.MatchAsync(It.IsAny<MatchDriverRequest>()), Times.Never);
-        app.StatusClient.Verify(c => c.SetTripStatusAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DriverAvailabilityStatus>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -154,12 +150,10 @@ public class TripApiFlowTests
         using var rider = app.Client(app.Rider, "Rider");
         using var driver = app.Client(app.Driver, "Driver");
         var id = await Offer(app, rider);
-        app.Matching.Setup(c => c.MatchAsync(It.IsAny<MatchDriverRequest>())).ReturnsAsync((MatchDriverResult?)null);
         await AssertState(await driver.PostAsync($"/trips/{id}/driver-reject", null), "FindingDriver");
         Assert.Equal(TripStatus.FindingDriver, app.Store.Committed[id].Status);
         Assert.Single(app.Store.Events.OfType<MatchRequested>().Where(x => x.AttemptNo == 2));
         Assert.All(app.Store.Committed[id].Offers, o => Assert.Equal(OfferStatus.Rejected, o.Status));
-        app.Matching.Verify(c => c.MatchAsync(It.IsAny<MatchDriverRequest>()), Times.Never);
     }
 
     [Fact]
@@ -170,7 +164,6 @@ public class TripApiFlowTests
         var id = await Create(app, rider);
         await AssertState(await rider.PostAsJsonAsync($"/trips/{id}/confirm", new { accept = false }), "Cancelled");
         Assert.Equal(HttpStatusCode.NoContent, (await rider.GetAsync("/trips/me/current")).StatusCode);
-        app.Matching.Verify(c => c.MatchAsync(It.IsAny<MatchDriverRequest>()), Times.Never);
     }
 
     public static IEnumerable<object[]> Routes()
@@ -257,8 +250,6 @@ public class TripApiFlowTests
         using var rider = app.Client(app.Rider, "Rider");
         using var driver = app.Client(app.Driver, "Driver");
         var id = await Offer(app, rider);
-        app.StatusClient.Setup(c => c.SetTripStatusAsync(app.Driver, It.IsAny<Guid>(), DriverAvailabilityStatus.Busy, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new DownstreamException(502, "MATCHING_FAILURE", "Test failure"));
 
         await AssertState(await driver.PostAsync($"/trips/{id}/driver-accept", null), "DriverAccepted");
         var accepted = Assert.Single(app.Store.Events.OfType<SwiftRide.Contracts.Events.TripAccepted>());
@@ -266,7 +257,6 @@ public class TripApiFlowTests
         Assert.Equal(app.Driver, accepted.DriverId);
         Assert.Equal(id, accepted.CorrelationId);
         Assert.NotEqual(Guid.Empty, accepted.EventId);
-        app.StatusClient.Verify(c => c.SetTripStatusAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DriverAvailabilityStatus>(), It.IsAny<CancellationToken>()), Times.Never);
     }
     [Fact]
     public async Task ConcurrencyFailure_Returns409AndDoesNotCallStatusClient()
@@ -278,7 +268,6 @@ public class TripApiFlowTests
         app.Store.SaveFailure = new DbUpdateConcurrencyException("Simulated conflict");
         await Error(await driver.PostAsync($"/trips/{id}/driver-accept", null), HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT");
         Assert.Equal(TripStatus.DriverOffered, app.Store.Committed[id].Status);
-        app.StatusClient.Verify(c => c.SetTripStatusAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DriverAvailabilityStatus>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -299,14 +288,11 @@ public class TripApiFlowTests
     {
         using var app = new TripApiFactory();
         using var rider = app.Client(app.Rider, "Rider");
-        app.Matching.Setup(c => c.MatchAsync(It.IsAny<MatchDriverRequest>()))
-            .ThrowsAsync(new HttpRequestException("Matching offline"));
         var id = await Create(app, rider);
         await AssertState(await rider.PostAsJsonAsync($"/trips/{id}/confirm",
             new { accept = true, paymentMethod = "WALLET" }), "FindingDriver");
         Assert.Single(app.Store.Events.OfType<MatchRequested>());
         Assert.Empty(app.Store.Committed[id].Offers);
-        app.Matching.Verify(c => c.MatchAsync(It.IsAny<MatchDriverRequest>()), Times.Never);
     }
 
     // HTTP tests inject an asynchronous matching result; this is not a broker/SQL test.
@@ -334,8 +320,6 @@ public class TripApiFlowTests
         using var rider = app.Client(app.Rider, "Rider");
         using var driver = app.Client(app.Driver, "Driver");
         var id = await AdvanceToPickedUp(app, rider, driver);
-        app.PaymentClient.Setup(p => p.CreateAsync(It.IsAny<CreatePaymentRequest>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new DownstreamException(504, "PAYMENT_TIMEOUT", "Payment unavailable"));
 
         await AssertState(await driver.PostAsync($"/trips/{id}/dropoff", null), "PaymentPending");
         var historyCount = app.Store.Committed[id].History.Count;
@@ -347,8 +331,6 @@ public class TripApiFlowTests
         Assert.Equal(id, completed.CorrelationId);
         Assert.Equal(50000m, completed.Amount);
         Assert.NotEqual(Guid.Empty, completed.EventId);
-        app.PaymentClient.Verify(p => p.CreateAsync(It.IsAny<CreatePaymentRequest>(), It.IsAny<CancellationToken>()), Times.Never);
-        app.StatusClient.Verify(c => c.SetTripStatusAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DriverAvailabilityStatus>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

@@ -40,22 +40,7 @@ public static class DependencyInjection
         services.AddScoped<TripRefundCoordinator>();
         services.AddScoped<TripRefundResultHandler>();
 
-        services.AddHttpContextAccessor();
-        services.AddTransient<ForwardRequestHeadersHandler>();
         services.AddTransient<ServiceAuthorizationHandler>();
-        var matchingServiceUrl = configuration["Services:MatchingService"];
-        if (!Uri.TryCreate(matchingServiceUrl, UriKind.Absolute, out var matchingServiceUri) ||
-            (matchingServiceUri.Scheme != Uri.UriSchemeHttp && matchingServiceUri.Scheme != Uri.UriSchemeHttps))
-        {
-            throw new InvalidOperationException(
-                "Configuration 'Services:MatchingService' must be an absolute HTTP or HTTPS URL.");
-        }
-
-        services.AddHttpClient<IDriverStatusClient, DriverStatusClient>(client =>
-        {
-            client.BaseAddress = matchingServiceUri;
-            client.Timeout = Timeout.InfiniteTimeSpan;
-        }).AddHttpMessageHandler<ServiceAuthorizationHandler>();
 
         var paymentServiceUrl = configuration["Services:PaymentService"];
         if (!Uri.TryCreate(paymentServiceUrl, UriKind.Absolute, out var paymentServiceUri) ||

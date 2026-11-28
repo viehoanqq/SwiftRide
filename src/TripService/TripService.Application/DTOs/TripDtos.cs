@@ -44,21 +44,6 @@ public record FareDto(decimal Price, string? PaymentMethod, double DistanceKm, d
 public record TripDriverDto(Guid Id, string Name);                     // đợt 3 luôn null, đợt 4 mới có
 public record TripHistoryDto(string? From, string To, DateTime At);
 
-// ----- Hợp đồng với Matching (/quote): phải khớp với Minh
-public record GeoPointDto(double Lat, double Lng);
-public record QuoteResult(string QuoteId, double DistanceKm, double DurationMin, string Strategy, decimal Price);
-public record MatchDriverRequest(
-    double PickupLat,
-    double PickupLng,
-    double? RadiusKm = null,
-    List<string>? ExcludeDriverIds = null);
-public record MatchDriverResult(
-    string DriverId,
-    string Name,
-    string Status,
-    double DistanceKm,
-    GeoPointDto Location);
-
 public static class TripDtoMappings
 {
     public static TripDetailDto ToTripDetailDto(this Trip trip)

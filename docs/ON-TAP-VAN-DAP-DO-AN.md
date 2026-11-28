@@ -27,7 +27,7 @@ React Frontend (:5173)
         ▼
 ApiGateway (:5000) — YARP Reverse Proxy, CORS, Health Aggregator, Log Aggregator
         │  Chặn (403 INTERNAL_ENDPOINT_ONLY): POST /payments, POST /payments/{id}/refund
-        │  Không expose route YARP: /internal/*, /drivers/{id}/status
+        │  Không expose route YARP: /internal/*
         ├──► IdentityService (:5004) ──► SQL Server UserDb (:1435)
         ├──► MatchingService (:5002) ──► MongoDB MatchDb (:27018)
         ├──► TripService     (:5001) ──► SQL Server TripDb (:1434)
@@ -36,7 +36,6 @@ ApiGateway (:5000) — YARP Reverse Proxy, CORS, Health Aggregator, Log Aggregat
                 │ Service-to-Service HTTP (JWT riêng ký bởi ServiceAuthorizationHandler, TTL 2 phút):
                 │ - Trip ──► Payment: GET /internal/wallets/{riderId}/balance (scope: payments:read)
                 │ - Trip ──► Payment: GET /payments/by-trip/{tripId}, /payments/refunds/by-key/{key}
-                │ - Trip ──► Matching: PUT /drivers/{id}/status (scope: drivers:status)
                 │
                 ▼
          RabbitMQ (:5672) + MassTransit 8 (18 Queue bền vững trong QueueNames.cs)
@@ -225,7 +224,6 @@ Cả 4 service nghiệp vụ đều tuân theo cấu trúc 4 project, chiều ph
 - **Collections & Indexes (`src/MatchingService/MatchingService.Infrastructure/Mongo/MongoContext.cs`):**
   - Quy ước lưu trữ: CamelCase property, Enum lưu chuỗi (`Available`, `Busy`, `Offline`), Decimal lưu `Decimal128`.
   - `drivers`: chứa `DriverDocument` (có `Location` dạng GeoJSON Point, `Status`, `StatusTripId`, `LastTripEventAt`, `ClosedTripIds`). Tạo index **`2dsphere` trên `Location`**, index trên `Status`, và index kết hợp `(Status, UpdatedAt)`.
-  - `quotes`: lưu kết quả báo giá tham chiếu.
   - `quoteResults` & `matchResults`: mỗi collection làm nhiệm vụ kép vừa lưu kết quả + `RequestHash` (deduplication) + payload Outbox (`PublishedAt`, `ClaimedBy`, `ClaimedUntil`, `AttemptCount`, `CreatedAt`), có index cho worker outbox và `TripId`.
 - **Quản lý trạng thái tài xế (`src/MatchingService/MatchingService.Api/Controllers/DriverAvailabilityController.cs`):**
   - `GET /availability/me`: lấy trạng thái hiện tại của tài xế đang đăng nhập.
@@ -280,9 +278,7 @@ Cả 4 service nghiệp vụ đều tuân theo cấu trúc 4 project, chiều ph
      - Khi `TripClosed` chạy, ghi `tripId` vào mảng **`ClosedTripIds` (`$addToSet`)**. `ApplyTripAcceptedAsync` kiểm tra `f.Ne("closedTripIds", tripId)` nên `TripAccepted` đến sau khi chuyến đã đóng luôn bị vô hiệu hóa.
      - `ApplyTripClosedAsync` chỉ giải phóng về `Available` nếu khớp **`StatusTripId == tripId`** (hoặc `null` cho dữ liệu legacy), nên `TripClosed` trễ của chuyến A không thể vô tình giải phóng tài xế đang chạy chuyến B!
 2. **Bảo mật API (`src/MatchingService/MatchingService.Api/Security/MatchingSecurity.cs`):**
-   - `[Authorize(Roles = "Driver")]` cho `DriverAvailabilityController` (`/availability/*`).
-   - Service Policy **`DriverRegistration`** (`sub = "identity-service"`, `scope = "drivers:register"`) bảo vệ `InternalDriversController` (`PUT /internal/drivers/{driverId}`).
-   - Service Policy **`DriverStatusSync`** (`sub = "trip-service"`, `scope = "drivers:status"`) bảo vệ `DriversController` (`PUT /drivers/{id}/status`).
+   - `[Authorize(Roles = "Driver")]` cho `DriverAvailabilityController` (`/availability/*`). Mọi luồng cập nhật trạng thái tài xế từ `IdentityService`/`TripService` đều chạy qua RabbitMQ Consumers (`DriverRegisteredConsumer`, `TripAcceptedConsumer`, `TripClosedConsumer`).
    - SHA-256 `RequestHash` trong `QuoteRequestedConsumer` / `MatchRequestedConsumer` ngăn chặn phát hiện payload bị thay đổi khi reuse `EventId`.
 
 ---
@@ -359,9 +355,8 @@ Xem `src/TripService/TripService.Api/Controllers/TripController.cs` và `src/Tri
    - Endpoint `POST /trips/{id}/refund-approval` yêu cầu `[Authorize(Roles = "Admin")]` (`TripController.cs`).
    - **Rule bảo toàn tài chính:** `TripRefundCoordinator` kiểm tra Saga ở `Completed`/`NeedsAttention`, đồng thời **gọi HTTP `payments.GetByTripAsync(tripId)` xác minh bên Payment thực sự có khoản thu `SUCCEEDED` khớp `PaymentId`, `TripId`, `Amount`, `Method`** (*"A transport failure must not be interpreted as permission to refund"*).
    - Chuyển Saga → `Compensating`, Trip → `RefundPending`, phát Outbox `RefundPayment` (`trip:{id}:refund:v1`). `TripRefundResultHandler` nhận `PaymentRefunded` → `Refunded` / `Compensated`, hoặc `PaymentRefundFailed` → `RefundNeedsAttention` / `NeedsAttention`. Nếu quá `RefundDeadlineAt`, `PaymentSagaReconciler` tra tiếp `GET /payments/refunds/by-key/{key}` để đối soát!
-4. **Bảo mật HTTP gọi đi (`ServiceAuthorizationHandler.cs` & `ForwardRequestHeadersHandler.cs`):**
-   - `ForwardRequestHeadersHandler.cs`: **chỉ** chuyển tiếp `Authorization` và `X-Correlation-ID` — không forward cookie, `Host` hay toàn bộ headers.
-   - `ServiceAuthorizationHandler.cs`: gắn trên `IDriverStatusClient` và `IPaymentClient`, tự ký **Service JWT ngắn hạn 2 phút** (`HMAC-SHA256`) với `sub = "trip-service"` và 3 scopes `drivers:status`, `payments:create`, `payments:read`.
+4. **Bảo mật HTTP gọi đi (`ServiceAuthorizationHandler.cs`):**
+   - `ServiceAuthorizationHandler.cs`: gắn trên `IPaymentClient`, tự ký **Service JWT ngắn hạn 2 phút** (`HMAC-SHA256`) với `sub = "trip-service"` và scope `payments:read` (`PaymentProtocol.ReadScope`) phục vụ đọc số dư ví trước confirm, xác minh payment trước khi hoàn tiền và đối soát Saga timeout.
    - `PaymentClient.cs`: thiết lập `RequestTimeout = 3s`, đọc headers trước bằng `HttpCompletionOption.ResponseHeadersRead`, chuẩn hóa lỗi `404` ví → `409 WALLET_NOT_READY`, timeout → `504 PAYMENT_TIMEOUT`, lỗi khác → `502 PAYMENT_UNAVAILABLE` / `PAYMENT_INVALID_RESPONSE`.
 
 ---

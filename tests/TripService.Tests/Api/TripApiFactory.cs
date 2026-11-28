@@ -28,8 +28,6 @@ public sealed class TripApiFactory : WebApplicationFactory<Program>
     public Guid Rider { get; } = Guid.NewGuid();
     public Guid Driver { get; } = Guid.NewGuid();
     public Guid SecondDriver { get; } = Guid.NewGuid();
-    public Mock<IMatchingClient> Matching { get; } = new();
-    public Mock<IDriverStatusClient> StatusClient { get; } = new();
     public Mock<IPaymentClient> PaymentClient { get; } = new();
     public TripStore Store { get; } = new();
 
@@ -37,15 +35,6 @@ public sealed class TripApiFactory : WebApplicationFactory<Program>
     {
         PaymentClient.Setup(p => p.GetRiderBalanceAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid id, CancellationToken _) => new WalletBalanceResponse(id, 100000m));
-        Matching.Setup(m => m.GetQuoteAsync(It.IsAny<Guid>(), It.IsAny<GeoPointDto>(), It.IsAny<GeoPointDto>()))
-            .ReturnsAsync(new QuoteResult("quote-test", 5, 10, "Standard", 50000m));
-        Matching.Setup(m => m.MatchAsync(It.IsAny<MatchDriverRequest>()))
-            .ReturnsAsync(new MatchDriverResult(Driver.ToString(), "Driver", "Available", 1.5,
-                new GeoPointDto(10.77, 106.69)));
-        StatusClient.Setup(m => m.SetTripStatusAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DriverAvailabilityStatus>(),
-            It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
-        PaymentClient.Setup(p => p.CreateAsync(It.IsAny<CreatePaymentRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new CreatePaymentResponse(Guid.NewGuid(), PaymentState.SUCCEEDED));
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -60,14 +49,10 @@ public sealed class TripApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<ITripRepository>();
             services.RemoveAll<IPaymentSagaRepository>();
-            services.RemoveAll<IMatchingClient>();
-            services.RemoveAll<IDriverStatusClient>();
             services.RemoveAll<IPaymentClient>();
             services.AddSingleton(Store);
             services.AddScoped<ITripRepository, MemoryTripRepository>();
             services.AddScoped<IPaymentSagaRepository, MemoryPaymentSagaRepository>();
-            services.AddSingleton(Matching.Object);
-            services.AddSingleton(StatusClient.Object);
             services.AddSingleton(PaymentClient.Object);
         });
     }

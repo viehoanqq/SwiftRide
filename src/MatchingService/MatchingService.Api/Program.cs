@@ -14,7 +14,6 @@ builder.Services.AddScoped<MatchingService.Application.Services.MatchAppService>
 builder.Services.AddScoped<QuoteAppService>();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme

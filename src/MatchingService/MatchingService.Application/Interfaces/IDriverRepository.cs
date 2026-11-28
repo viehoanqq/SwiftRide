@@ -12,9 +12,6 @@ public interface IDriverRepository
     // Phong – bật/tắt nhận chuyến: chưa có thì thêm, có rồi thì ghi đè
     Task UpsertAsync(Driver driver);
 
-    // Đạt – PUT /drivers/{id}/status. Trả false nếu không tìm thấy tài xế (→ 404)
-    Task<bool> SetStatusAsync(string driverId, DriverStatus status);
-    Task<bool> SetTripStatusAsync(string driverId, Guid tripId, DriverStatus status);
     Task ApplyTripAcceptedAsync(string driverId, Guid tripId, DateTime occurredAt, CancellationToken cancellationToken);
     Task ApplyTripClosedAsync(string driverId, Guid tripId, DateTime occurredAt, CancellationToken cancellationToken);
 

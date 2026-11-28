@@ -8,20 +8,11 @@ namespace MatchingService.Application.Services;
 
 public class QuoteAppService(
     IDriverRepository driverRepository,
-    IQuoteRepository quoteRepository,
     IPricingStrategySelector selector,
     PricingParameters parameters)
 {
     private const double SearchRadiusKm = 5;
     private const double AverageSpeedKmh = 30;
-
-    public async Task<QuoteResponse> CreateAsync(QuoteRequest request)
-    {
-        var quote = await CalculateAsync(request);
-        await quoteRepository.AddAsync(quote);
-        return new QuoteResponse(quote.Id, quote.DistanceKm, quote.DurationMin,
-            quote.Strategy, quote.Price);
-    }
 
     // The message consumer persists this quote together with its result outbox.
     public async Task<Quote> CalculateAsync(QuoteRequest request)

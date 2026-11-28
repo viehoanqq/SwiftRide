@@ -16,27 +16,3 @@ public class DriverDocument
     public GeoJsonPoint<GeoJson2DGeographicCoordinates>? Location { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
-
-// Collection "quotes": kết quả báo giá cùng toàn bộ tham số của công thức.
-public class QuoteDocument
-{
-    public string Id { get; set; } = null!;
-    public string TripId { get; set; } = null!;
-    public double DistanceKm { get; set; }
-    public double DurationMin { get; set; }
-    public string Strategy { get; set; } = null!;
-    public PricingParams Params { get; set; } = null!;
-    public decimal Price { get; set; }
-    public DateTime CreatedAt { get; set; }
-}
-
-// p = ((cd·d + ct·t)·s + cm)·eta·(1 + tax)
-public class PricingParams
-{
-    public decimal Cd { get; set; }
-    public decimal Ct { get; set; }
-    public decimal S { get; set; }
-    public decimal Cm { get; set; }
-    public decimal Eta { get; set; }
-    public decimal Tax { get; set; }
-}

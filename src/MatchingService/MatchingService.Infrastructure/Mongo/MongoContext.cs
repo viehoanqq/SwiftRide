@@ -24,13 +24,11 @@ public class MongoContext
         var url = new MongoUrl(connectionString);
         var database = new MongoClient(url).GetDatabase(url.DatabaseName ?? "MatchDb");
         Drivers = database.GetCollection<DriverDocument>("drivers");
-        Quotes = database.GetCollection<QuoteDocument>("quotes");
         QuoteResults = database.GetCollection<QuoteResultDocument>("quoteResults");
         MatchResults = database.GetCollection<MatchResultDocument>("matchResults");
     }
 
     public IMongoCollection<DriverDocument> Drivers { get; }
-    public IMongoCollection<QuoteDocument> Quotes { get; }
     public IMongoCollection<QuoteResultDocument> QuoteResults { get; }
     public IMongoCollection<MatchResultDocument> MatchResults { get; }
 
@@ -53,7 +51,5 @@ public class MongoContext
             new CreateIndexModel<DriverDocument>(Builders<DriverDocument>.IndexKeys.Geo2DSphere(d => d.Location)),
             new CreateIndexModel<DriverDocument>(Builders<DriverDocument>.IndexKeys.Ascending(d => d.Status))
         ]);
-        await Quotes.Indexes.CreateOneAsync(
-            new CreateIndexModel<QuoteDocument>(Builders<QuoteDocument>.IndexKeys.Ascending(q => q.TripId)));
     }
 }

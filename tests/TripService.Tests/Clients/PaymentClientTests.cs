@@ -36,18 +36,6 @@ public class PaymentClientTests
         Assert.Equal(paymentId, receipt!.PaymentId);
     }
 
-    private static CreatePaymentRequest SampleRequest(Guid? tripId = null)
-    {
-        var id = tripId ?? Guid.NewGuid();
-        return new CreatePaymentRequest(
-            id,
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            50000m,
-            PaymentMethod.WALLET,
-            PaymentProtocol.TripPaymentKey(id));
-    }
-
     private static PaymentClient CreateClient(Mock<HttpMessageHandler> handlerMock)
     {
         var httpClient = new HttpClient(handlerMock.Object)
@@ -55,123 +43,6 @@ public class PaymentClientTests
             BaseAddress = new Uri("http://localhost:5003")
         };
         return new PaymentClient(httpClient);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.Created, PaymentState.SUCCEEDED)]
-    [InlineData(HttpStatusCode.OK, PaymentState.FAILED)]
-    public async Task CreateAsync_Accepts201And200_AndSendsIdempotencyHeader(
-        HttpStatusCode statusCode,
-        PaymentState expectedState)
-    {
-        var request = SampleRequest();
-        var paymentId = Guid.NewGuid();
-        HttpRequestMessage? captured = null;
-
-        var handlerMock = new Mock<HttpMessageHandler>();
-        handlerMock.Protected()
-            .Setup<Task<HttpResponseMessage>>(
-                "SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(),
-                ItExpr.IsAny<CancellationToken>())
-            .Callback<HttpRequestMessage, CancellationToken>((req, _) => captured = req)
-            .ReturnsAsync(new HttpResponseMessage(statusCode)
-            {
-                Content = JsonContent.Create(new CreatePaymentResponse(paymentId, expectedState))
-            });
-
-        var client = CreateClient(handlerMock);
-        var response = await client.CreateAsync(request, CancellationToken.None);
-
-        Assert.Equal(paymentId, response.PaymentId);
-        Assert.Equal(expectedState, response.Status);
-        Assert.NotNull(captured);
-        Assert.Equal(HttpMethod.Post, captured.Method);
-        Assert.Equal("/payments", captured.RequestUri!.AbsolutePath);
-        Assert.True(captured.Headers.TryGetValues(PaymentProtocol.IdempotencyHeader, out var values));
-        Assert.Equal(request.IdempotencyKey, Assert.Single(values));
-    }
-
-    [Fact]
-    public async Task CreateAsync_Throws504_WhenTimedOut()
-    {
-        var handlerMock = new Mock<HttpMessageHandler>();
-        handlerMock.Protected()
-            .Setup<Task<HttpResponseMessage>>(
-                "SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(),
-                ItExpr.IsAny<CancellationToken>())
-            .ThrowsAsync(new TaskCanceledException("Simulated timeout"));
-
-        var client = CreateClient(handlerMock);
-        var ex = await Assert.ThrowsAsync<DownstreamException>(() =>
-            client.CreateAsync(SampleRequest(), CancellationToken.None));
-
-        Assert.Equal(504, ex.StatusCode);
-        Assert.Equal(PaymentErrorCodes.PaymentTimeout, ex.Code);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    [InlineData(HttpStatusCode.Conflict)]
-    [InlineData(HttpStatusCode.BadRequest)]
-    public async Task CreateAsync_Throws502_WhenPaymentReturnsErrorStatus(HttpStatusCode statusCode)
-    {
-        var handlerMock = new Mock<HttpMessageHandler>();
-        handlerMock.Protected()
-            .Setup<Task<HttpResponseMessage>>(
-                "SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(),
-                ItExpr.IsAny<CancellationToken>())
-            .ReturnsAsync(new HttpResponseMessage(statusCode));
-
-        var client = CreateClient(handlerMock);
-        var ex = await Assert.ThrowsAsync<DownstreamException>(() =>
-            client.CreateAsync(SampleRequest(), CancellationToken.None));
-
-        Assert.Equal(502, ex.StatusCode);
-        Assert.Equal(PaymentErrorCodes.PaymentUnavailable, ex.Code);
-    }
-
-    [Fact]
-    public async Task CreateAsync_Throws502_WhenNetworkFails()
-    {
-        var handlerMock = new Mock<HttpMessageHandler>();
-        handlerMock.Protected()
-            .Setup<Task<HttpResponseMessage>>(
-                "SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(),
-                ItExpr.IsAny<CancellationToken>())
-            .ThrowsAsync(new HttpRequestException("Connection refused"));
-
-        var client = CreateClient(handlerMock);
-        var ex = await Assert.ThrowsAsync<DownstreamException>(() =>
-            client.CreateAsync(SampleRequest(), CancellationToken.None));
-
-        Assert.Equal(502, ex.StatusCode);
-        Assert.Equal(PaymentErrorCodes.PaymentUnavailable, ex.Code);
-    }
-
-    [Fact]
-    public async Task CreateAsync_Throws502InvalidResponse_WhenPayloadInvalid()
-    {
-        var handlerMock = new Mock<HttpMessageHandler>();
-        handlerMock.Protected()
-            .Setup<Task<HttpResponseMessage>>(
-                "SendAsync",
-                ItExpr.IsAny<HttpRequestMessage>(),
-                ItExpr.IsAny<CancellationToken>())
-            .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.Created)
-            {
-                Content = JsonContent.Create(new CreatePaymentResponse(Guid.Empty, PaymentState.SUCCEEDED))
-            });
-
-        var client = CreateClient(handlerMock);
-        var ex = await Assert.ThrowsAsync<DownstreamException>(() =>
-            client.CreateAsync(SampleRequest(), CancellationToken.None));
-
-        Assert.Equal(502, ex.StatusCode);
-        Assert.Equal(PaymentErrorCodes.InvalidPaymentResponse, ex.Code);
     }
 
     [Fact]
@@ -234,7 +105,7 @@ public class PaymentClientTests
     }
 
     [Fact]
-    public async Task ServiceAuthorizationHandler_EmitsRequiredMatchingAndPaymentScopes()
+    public async Task ServiceAuthorizationHandler_EmitsRequiredReadScope()
     {
         const string signingKey = "test-signing-key-with-more-than-32-characters-12345";
         var config = new ConfigurationBuilder()
@@ -276,8 +147,6 @@ public class PaymentClientTests
 
         Assert.Equal(PaymentProtocol.ServiceSubject, principal.FindFirstValue("sub"));
         var scopes = principal.FindAll("scope").Select(c => c.Value).ToList();
-        Assert.Contains("drivers:status", scopes);
-        Assert.Contains(PaymentProtocol.CreateScope, scopes);
-        Assert.Contains(PaymentProtocol.ReadScope, scopes);
+        Assert.Equal([PaymentProtocol.ReadScope], scopes);
     }
 }

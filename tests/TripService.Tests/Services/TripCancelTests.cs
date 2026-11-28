@@ -19,7 +19,7 @@ public class TripCancelTests
         var trip = Create(state);
         var repo = new Mock<ITripRepository>();
         repo.Setup(x => x.GetByIdAsync(trip.Id)).ReturnsAsync(trip);
-        var service = new TripAppService(repo.Object, Mock.Of<IDriverStatusClient>());
+        var service = new TripAppService(repo.Object);
         var count = trip.History.Count;
         Assert.Equal("Cancelled", (await service.CancelAsync(trip.Id, trip.RiderId)).Status);
         Assert.Equal("Cancelled", (await service.CancelAsync(trip.Id, trip.RiderId)).Status);
@@ -37,7 +37,7 @@ public class TripCancelTests
         trip.Cancel();
         var repo = new Mock<ITripRepository>();
         repo.Setup(x => x.GetByIdAsync(trip.Id)).ReturnsAsync(trip);
-        var service = new TripAppService(repo.Object, Mock.Of<IDriverStatusClient>());
+        var service = new TripAppService(repo.Object);
         await Assert.ThrowsAsync<ForbiddenException>(() => service.CancelAsync(trip.Id, Guid.NewGuid()));
         repo.Verify(x => x.SaveChangesAsync(), Times.Never);
     }
@@ -49,7 +49,7 @@ public class TripCancelTests
         trip.OfferDriver(Guid.NewGuid(), 1);
         var repo = new Mock<ITripRepository>();
         repo.Setup(x => x.GetByIdAsync(trip.Id)).ReturnsAsync(trip);
-        var service = new TripAppService(repo.Object, Mock.Of<IDriverStatusClient>());
+        var service = new TripAppService(repo.Object);
         await Assert.ThrowsAsync<InvalidTripStateException>(() => service.CancelAsync(trip.Id, trip.RiderId));
         Assert.Equal(TripStatus.DriverOffered, trip.Status);
         repo.Verify(x => x.SaveChangesAsync(), Times.Never);

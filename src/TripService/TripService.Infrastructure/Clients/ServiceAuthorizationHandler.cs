@@ -18,8 +18,6 @@ public sealed class ServiceAuthorizationHandler(IConfiguration configuration) : 
             new[]
             {
                 new Claim("sub", PaymentProtocol.ServiceSubject),
-                new Claim("scope", "drivers:status"),
-                new Claim("scope", PaymentProtocol.CreateScope),
                 new Claim("scope", PaymentProtocol.ReadScope)
             },
             expires: DateTime.UtcNow.AddMinutes(2),

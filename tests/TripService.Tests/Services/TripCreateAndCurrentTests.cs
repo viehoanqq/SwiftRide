@@ -11,12 +11,11 @@ namespace TripService.Tests.Services;
 public class TripCreateAndCurrentTests
 {
     private readonly Mock<ITripRepository> _tripRepository = new();
-    private readonly Mock<IMatchingClient> _matchingClient = new();
     private readonly TripAppService _service;
 
     public TripCreateAndCurrentTests()
     {
-        _service = new TripAppService(_tripRepository.Object, Mock.Of<IDriverStatusClient>());
+        _service = new TripAppService(_tripRepository.Object);
     }
 
     [Fact]
@@ -37,7 +36,6 @@ public class TripCreateAndCurrentTests
         _tripRepository.Verify(r => r.AddOutboxEvent(It.Is<SwiftRide.Contracts.Events.IIntegrationEvent>(
             e => e is SwiftRide.Contracts.Events.QuoteRequested && e.CorrelationId == addedTrip.Id)), Times.Once);
         _tripRepository.Verify(r => r.SaveChangesAsync(), Times.Once);
-        _matchingClient.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -49,7 +47,6 @@ public class TripCreateAndCurrentTests
         var response = await _service.ConfirmAsync(trip.Id, riderId, new(false, null));
         Assert.Equal("Cancelled", response.Status);
         Assert.Null(trip.Fare);
-        _matchingClient.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -64,10 +61,6 @@ public class TripCreateAndCurrentTests
 
         Assert.Equal("ACTIVE_TRIP_EXISTS", exception.Code);
         Assert.Equal(409, exception.StatusCode);
-        _matchingClient.Verify(client => client.GetQuoteAsync(
-            It.IsAny<Guid>(),
-            It.IsAny<GeoPointDto>(),
-            It.IsAny<GeoPointDto>()), Times.Never);
         _tripRepository.Verify(repository => repository.AddAsync(It.IsAny<Trip>()), Times.Never);
     }
 

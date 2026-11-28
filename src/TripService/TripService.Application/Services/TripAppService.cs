@@ -14,7 +14,6 @@ using PaymentMethod = TripService.Domain.Enums.PaymentMethod;
 namespace TripService.Application.Services;
 
 public class TripAppService(ITripRepository trips,
-    IDriverStatusClient driverStatusClient,
     TripWorkflowOptions? workflowOptions = null,
     IPaymentSagaRepository? paymentSagas = null,
     IPaymentClient? paymentClient = null) : ITripDriverWorkflow
@@ -162,12 +161,7 @@ public class TripAppService(ITripRepository trips,
         return trip.ToTripDetailDto();
     }
 
-    // public Task<IReadOnlyList<DriverOfferDto>> GetOffersAsync(
-    //     Guid driverId,
-    //     CancellationToken cancellationToken)
-    //     => throw new NotImplementedException("Driver offer workflow is not implemented yet.");
-
-   public async Task<IReadOnlyList<DriverOfferDto>> GetOffersAsync(
+    public async Task<IReadOnlyList<DriverOfferDto>> GetOffersAsync(
         Guid driverId,
         CancellationToken cancellationToken)
     {
@@ -325,15 +319,12 @@ public class TripAppService(ITripRepository trips,
         return new TripDriverActionResponse(trip.Status.ToString());
     }
     private async Task<TripDriverActionResponse> ApplyDriverActionAsync(
-        Guid tripId, Guid driverId, Action<Trip> action, CancellationToken cancellationToken,
-        DriverAvailabilityStatus? matchingStatus = null)
+        Guid tripId, Guid driverId, Action<Trip> action, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var trip = await GetDriverTripAsync(tripId, driverId, true);
         action(trip);
         await trips.SaveChangesAsync();
-        if (matchingStatus.HasValue)
-            await driverStatusClient.SetStatusAsync(driverId, matchingStatus.Value, cancellationToken);
         return new TripDriverActionResponse(trip.Status.ToString());
     }
 
@@ -377,33 +368,5 @@ public class TripAppService(ITripRepository trips,
         await trips.SaveChangesAsync(); // RowVersion prevents overwriting a concurrent match result.
         return new CancelTripResponse(trip.Status.ToString());
     }
-
-    public async Task<TripDriverActionResponse> UpdateTripStatusAsync(
-        Guid tripId, 
-        TripStatus status, 
-        CancellationToken cancellationToken)
-    {
-        var trip = await trips.GetByIdAsync(tripId);
-        if (trip is null)
-        {
-            throw new NotFoundException("TRIP_NOT_FOUND", $"Không tìm thấy chuyến đi với ID {tripId}");
-        }
-
-        if (status == TripStatus.EnRoute)
-        {
-            trip.MarkEnRoute();
-        }
-        else if (status == TripStatus.PickedUp)
-        {
-            trip.MarkPickedUp();
-        }
-        else if (status == TripStatus.DroppedOff)
-        {
-            trip.MarkDroppedOff();
-        }
-
-        await trips.SaveChangesAsync();
-        return new TripDriverActionResponse(trip.Status.ToString());   
-     }
 
 }

@@ -1,4 +1,4 @@
-﻿using SwiftRide.Messaging;
+using SwiftRide.Messaging;
 using MatchingService.Application.Interfaces;
 using MatchingService.Application.Services;
 using MatchingService.Infrastructure.Messaging;
@@ -19,7 +19,6 @@ public static class DependencyInjection
         services.AddScoped<IDriverRepository, DriverRepository>();
         services.AddScoped<DriverAppService>();
         services.AddScoped<TripLifecycleHandler>();
-        services.AddScoped<IQuoteRepository, QuoteRepository>();
         services.AddSwiftRideMessaging(configuration, environment,
             configureConsumers: bus =>
             {

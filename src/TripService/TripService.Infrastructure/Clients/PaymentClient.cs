@@ -29,43 +29,6 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
         });
     }
 
-    public async Task<CreatePaymentResponse> CreateAsync(
-        CreatePaymentRequest request,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        if (request.TripId == Guid.Empty || string.IsNullOrWhiteSpace(request.IdempotencyKey))
-            throw new ValidationException("Thông tin yêu cầu thanh toán không hợp lệ.");
-
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "/payments")
-        {
-            Content = JsonContent.Create(request)
-        };
-        httpRequest.Headers.TryAddWithoutValidation(PaymentProtocol.IdempotencyHeader, request.IdempotencyKey);
-
-        return await SendAsync(httpRequest, cancellationToken, async (response, ct) =>
-        {
-            if (response.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.OK))
-            {
-                throw new DownstreamException(
-                    502,
-                    PaymentErrorCodes.PaymentUnavailable,
-                    $"Payment trả về HTTP {(int)response.StatusCode}.");
-            }
-
-            var body = await response.Content.ReadFromJsonAsync<CreatePaymentResponse>(cancellationToken: ct);
-            if (body is null || body.PaymentId == Guid.Empty || !Enum.IsDefined(body.Status))
-            {
-                throw new DownstreamException(
-                    502,
-                    PaymentErrorCodes.InvalidPaymentResponse,
-                    "Payment trả về dữ liệu không hợp lệ.");
-            }
-
-            return body;
-        });
-    }
-
     public async Task<PaymentDetailResponse?> GetByTripAsync(
         Guid tripId,
         CancellationToken cancellationToken)

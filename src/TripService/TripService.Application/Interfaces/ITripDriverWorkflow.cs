@@ -1,5 +1,4 @@
 using TripService.Application.DTOs;
-using TripService.Domain.Enums;
 
 namespace TripService.Application.Interfaces;
 
@@ -45,10 +44,4 @@ public interface ITripDriverWorkflow
         Guid tripId,
         Guid driverId,
         CancellationToken cancellationToken);
-
-    // ==========================================
-    // BỔ SUNG CHO ĐỢT 4 (Xác nhận giá & Ghép tài xế)
-    // ==========================================
-
-    Task<TripDriverActionResponse> UpdateTripStatusAsync(Guid tripId, TripStatus status, CancellationToken cancellationToken);
 }
