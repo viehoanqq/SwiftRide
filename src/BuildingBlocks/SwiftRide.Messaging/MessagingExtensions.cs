@@ -1,8 +1,10 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using MassTransit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace SwiftRide.Messaging;
@@ -16,6 +18,8 @@ public static class MessagingExtensions
         Action<IBusRegistrationConfigurator>? configureConsumers = null,
         Action<IBusRegistrationContext, IRabbitMqBusFactoryConfigurator>? configureEndpoints = null)
     {
+        services.TryAddSingleton<ServiceLogStore>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ILoggerProvider, ServiceLogLoggerProvider>());
         var isTesting = environment?.IsEnvironment("Testing") == true
             || string.Equals(configuration["ASPNETCORE_ENVIRONMENT"], "Testing", StringComparison.OrdinalIgnoreCase);
 

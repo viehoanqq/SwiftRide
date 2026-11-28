@@ -42,6 +42,7 @@ public sealed class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionM
 
     private static Task WriteAsync(HttpContext context, int status, string code, string message)
     {
+        context.Items["SwiftRideErrorCode"] = code;
         context.Response.StatusCode = status;
         return context.Response.WriteAsJsonAsync(new ApiError(code, message));
     }

@@ -14,11 +14,13 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
         }
         catch (AppException ex)                     // lỗi nghiệp vụ: 400, 409...
         {
+            context.Items["SwiftRideErrorCode"] = ex.Code;
             context.Response.StatusCode = ex.StatusCode;
             await context.Response.WriteAsJsonAsync(new { code = ex.Code, message = ex.Message });
         }
         catch (InvalidTripStateException ex)        // lỗi chuyển trạng thái từ Domain: 409
         {
+            context.Items["SwiftRideErrorCode"] = "INVALID_TRIP_STATE";
             context.Response.StatusCode = StatusCodes.Status409Conflict;
             await context.Response.WriteAsJsonAsync(new { code = "INVALID_TRIP_STATE", message = ex.Message });
         }

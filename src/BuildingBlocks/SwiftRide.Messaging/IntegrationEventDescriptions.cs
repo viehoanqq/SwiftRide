@@ -31,4 +31,32 @@ internal static class IntegrationEventDescriptions
         tripId is Guid trip ? $"chuyến {trip:D}" :
         userId is Guid user ? $"người dùng {user:D}" :
         $"luồng {message.CorrelationId:D}";
+
+    public static string ShortSubject(Guid? tripId, Guid? userId, Guid correlationId) =>
+        tripId is Guid trip ? $"trip {ServiceLogFormatting.ShortGuid(trip)}" :
+        userId is Guid user ? $"user {ServiceLogFormatting.ShortGuid(user)}" :
+        $"luồng {ServiceLogFormatting.ShortGuid(correlationId)}";
+
+    public static string ShortAction(IIntegrationEvent message) => message switch
+    {
+        MatchRequested => "yêu cầu Matching tìm tài xế",
+        DriverMatched => "đã khớp tài xế, tạo lời mời",
+        MatchFailed => "không tìm được tài xế",
+        QuoteRequested => "yêu cầu Matching tính giá",
+        QuoteCalculated => "đã tính giá, cập nhật Quoted",
+        QuoteFailed => "báo giá thất bại",
+        UserRegistered => "yêu cầu Payment tạo ví",
+        DriverRegistered => "yêu cầu Matching tạo hồ sơ",
+        TripAccepted => "báo Matching khóa tài xế Busy",
+        RideCompleted => "yêu cầu Payment thanh toán",
+        PaymentSettled => "thanh toán thành công -> Paid",
+        PaymentFailed => "thanh toán thất bại -> PaymentFailed",
+        TripClosed => "đóng chuyến, giải phóng tài xế",
+        ProcessPayment => "lệnh Payment thu tiền",
+        ProcessPaymentTimedOut => "quá hạn chờ thanh toán -> đối soát",
+        RefundPayment => "lệnh Payment hoàn tiền",
+        PaymentRefunded => "hoàn tiền thành công -> Refunded",
+        PaymentRefundFailed => "hoàn tiền từ chối -> cần xử lý",
+        _ => message.GetType().Name
+    };
 }

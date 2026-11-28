@@ -12,6 +12,7 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
         }
         catch (AppException ex)                     // lỗi nghiệp vụ: 400, 409...
         {
+            context.Items["SwiftRideErrorCode"] = ex.Code;
             context.Response.StatusCode = ex.StatusCode;
             await context.Response.WriteAsJsonAsync(new { code = ex.Code, message = ex.Message });
         }

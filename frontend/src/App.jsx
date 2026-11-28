@@ -10,6 +10,7 @@ import BookPage from './pages/Rider/BookPage';
 import TripPage from './pages/Rider/TripPage';
 import AdminPage from './pages/Admin/AdminPage';
 import WalletPage from './pages/WalletPage';
+import LogPage from './pages/LogPage';
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/log" element={<LogPage />} />
           <Route path="/wallet" element={<ProtectedRoute roles={['Rider', 'Driver']}><WalletPage /></ProtectedRoute>} />
           <Route path="/rider" element={<ProtectedRoute role="Rider"><RiderHomePage /></ProtectedRoute>} />
           <Route path="/rider/book" element={<ProtectedRoute role="Rider"><BookPage /></ProtectedRoute>} />

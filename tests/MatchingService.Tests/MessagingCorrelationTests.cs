@@ -55,11 +55,45 @@ public class MessagingCorrelationTests
             var publishLogs = logs.Messages.Where(text => text.StartsWith("Message published.")).ToArray();
             Assert.Single(publishLogs);
             Assert.Contains("Diễn giải: Đã phát tin 'Tài xế đã nhận chuyến", publishLogs[0]);
+
+            var storeLogs = host.Services.GetRequiredService<ServiceLogStore>().GetRecent(10);
+            Assert.Contains(storeLogs, x => x.Source == "MQ Phát" && x.Message.Contains("Phát TripAccepted"));
+            Assert.Contains(storeLogs, x => x.Source == "MQ Nhận" && x.Message.Contains("Nhận TripAccepted"));
         }
         finally
         {
             await host.StopAsync();
         }
+    }
+
+    [Fact]
+    public async Task ServiceLogStore_SkipsPollingGetsAndRecordsMutationsWithErrorCode()
+    {
+        var store = new ServiceLogStore();
+        var tripId = Guid.Parse("5222c0d1-e1e4-496e-8e2b-c882e56f602c");
+
+        var pollingCtx = new DefaultHttpContext();
+        pollingCtx.Request.Method = HttpMethods.Get;
+        pollingCtx.Request.Path = $"/trips/{tripId:D}";
+        pollingCtx.Response.StatusCode = 200;
+        var pollingMiddleware = new CorrelationLoggingMiddleware(_ => Task.CompletedTask,
+            NullLogger<CorrelationLoggingMiddleware>.Instance, store);
+        await pollingMiddleware.InvokeAsync(pollingCtx);
+
+        var confirmCtx = new DefaultHttpContext();
+        confirmCtx.Request.Method = HttpMethods.Post;
+        confirmCtx.Request.Path = $"/trips/{tripId:D}/confirm";
+        confirmCtx.Response.StatusCode = 409;
+        confirmCtx.Items["SwiftRideErrorCode"] = "INSUFFICIENT_FUNDS";
+        var confirmMiddleware = new CorrelationLoggingMiddleware(_ => Task.CompletedTask,
+            NullLogger<CorrelationLoggingMiddleware>.Instance, store);
+        await confirmMiddleware.InvokeAsync(confirmCtx);
+
+        var logs = store.GetRecent(5);
+        var entry = Assert.Single(logs);
+        Assert.Equal("WARN", entry.Level);
+        Assert.Equal("HTTP", entry.Source);
+        Assert.Equal("Rider xác nhận chuyến (5222c0d1) -> HTTP 409 (INSUFFICIENT_FUNDS)", entry.Message);
     }
 
     public sealed class ReceivedTrip

@@ -1,4 +1,4 @@
-﻿using PaymentService.Infrastructure;
+using PaymentService.Infrastructure;
 using PaymentService.Api.Middleware;
 using PaymentService.Api.Security;
 using PaymentService.Application.DTOs;
@@ -64,6 +64,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+SwiftRide.Messaging.ServiceLogEndpointExtensions.MapSwiftRideLogs(app, "payment-service", "Payment Service (:5003)");
 
 app.Run();
 

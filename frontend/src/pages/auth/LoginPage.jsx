@@ -42,6 +42,7 @@ export default function LoginPage() {
         <button type="submit" disabled={loading}>Đăng nhập</button>
       </form>
       <p>Chưa có tài khoản? <Link to="/register">Đăng ký</Link></p>
+      <p><Link to="/log">Xem log các service (/log)</Link></p>
     </div>
   );
 }

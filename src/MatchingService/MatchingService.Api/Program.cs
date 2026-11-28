@@ -1,4 +1,4 @@
-﻿using MatchingService.Infrastructure;
+using MatchingService.Infrastructure;
 using MatchingService.Application.Interfaces;
 using MatchingService.Application.Services;
 using MatchingService.Domain.Pricing;
@@ -119,6 +119,7 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();                             // â† thÃªm: kiá»ƒm tra token, PHáº¢I trÆ°á»›c UseAuthorization
 app.UseAuthorization();
 app.MapControllers();
+SwiftRide.Messaging.ServiceLogEndpointExtensions.MapSwiftRideLogs(app, "matching-service", "Matching Service (:5002)");
 
 app.Run();
 

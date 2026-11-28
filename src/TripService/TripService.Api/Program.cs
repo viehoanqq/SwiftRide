@@ -1,4 +1,4 @@
-﻿using TripService.Infrastructure;
+using TripService.Infrastructure;
 using TripService.Api.Middleware;              // thÃªm
 using TripService.Application.Services;  
 using TripService.Application.Interfaces;
@@ -114,6 +114,7 @@ app.UseAuthentication();     // â† THÃŠM: Ä‘á»c vÃ  kiá»ƒm tr
 app.UseAuthorization();
 
 app.MapControllers();
+SwiftRide.Messaging.ServiceLogEndpointExtensions.MapSwiftRideLogs(app, "trip-service", "Trip Service (:5001)");
 
 app.Run();
 

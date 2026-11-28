@@ -1,4 +1,4 @@
-﻿using IdentityService.Infrastructure;
+using IdentityService.Infrastructure;
 using IdentityService.Api.Middleware;              // thÃªm
 using IdentityService.Application.Services;  
 using IdentityService.Infrastructure.Persistence;
@@ -112,6 +112,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+SwiftRide.Messaging.ServiceLogEndpointExtensions.MapSwiftRideLogs(app, "identity-service", "Identity Service (:5004)");
 
 app.Run();
 

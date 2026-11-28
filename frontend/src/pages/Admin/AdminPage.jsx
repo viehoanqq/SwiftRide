@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { authApi } from '../../api/authApi';
 import { healthApi } from '../../api/healthApi';
 import { tripApi } from '../../api/tripApi';
@@ -80,6 +81,7 @@ export default function AdminPage() {
         <button type="button" disabled={healthLoading} onClick={loadHealth}>
           {healthLoading ? 'Đang kiểm tra...' : 'Kiểm tra sức khỏe hệ thống (/health)'}
         </button>{' '}
+        <Link to="/log">Xem log các service (/log)</Link>{' | '}
         <button type="button" onClick={logout}>Đăng xuất</button>
       </p>
 
