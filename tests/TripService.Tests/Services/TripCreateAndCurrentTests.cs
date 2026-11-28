@@ -79,6 +79,29 @@ public class TripCreateAndCurrentTests
     }
 
     [Fact]
+    public async Task CreateAsync_NormalizesPromoCodeIntoQuoteRequestedOutbox()
+    {
+        var riderId = Guid.NewGuid();
+        var request = ValidRequest() with { PromoCode = "  giam20  " };
+
+        await _service.CreateAsync(riderId, request);
+
+        _tripRepository.Verify(r => r.AddOutboxEvent(It.Is<SwiftRide.Contracts.Events.QuoteRequested>(
+            e => e.PromoCode == "GIAM20")), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldRejectOverlongPromoCode()
+    {
+        var request = ValidRequest() with { PromoCode = new string('A', 51) };
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            _service.CreateAsync(Guid.NewGuid(), request));
+
+        _tripRepository.Verify(repository => repository.GetActiveByRiderAsync(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
     public async Task GetCurrentAsync_ShouldReturnNull_WhenRiderHasNoActiveTrip()
     {
         var riderId = Guid.NewGuid();

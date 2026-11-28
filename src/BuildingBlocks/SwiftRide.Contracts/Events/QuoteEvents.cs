@@ -3,7 +3,7 @@ namespace SwiftRide.Contracts.Events;
 public sealed record QuoteRequested(
     Guid EventId, Guid CorrelationId, Guid? CausationId, DateTime OccurredAt,
     Guid TripId, double PickupLat, double PickupLng, double DropoffLat, double DropoffLng,
-    int SchemaVersion = EventSchema.V1) : IIntegrationEvent;
+    string? PromoCode = null, int SchemaVersion = EventSchema.V1) : IIntegrationEvent;
 
 public sealed record QuoteCalculated(
     Guid EventId, Guid CorrelationId, Guid? CausationId, DateTime OccurredAt,

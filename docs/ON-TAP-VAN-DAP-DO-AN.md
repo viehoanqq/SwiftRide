@@ -245,6 +245,7 @@ Cả 4 service nghiệp vụ đều tuân theo cấu trúc 4 project, chiều ph
      $$\text{Price} = ((C_d \times \text{distanceKm} + C_t \times \text{durationMin}) \times \text{surge} + C_m) \times \text{promo} \times (1 + \text{Tax})$$
 2. **Selector Pattern (`src/MatchingService/MatchingService.Application/Services/PricingStrategySelector.cs`):**
    - `Select(PricingParameters p)`: nếu `p.S > 1` → chọn `SurgePricing`; nếu `p.Eta < 1` → chọn `PromoPricing`; mặc định → chọn `StandardPricing`.
+   - Khi Rider gửi `PromoCode` từ `CreateTripRequest` → `QuoteRequested` → `QuoteRequest`, `QuoteAppService.ResolveEffectiveParameters` kiểm tra mã (`SWIFTRIDE20`/`GIAM20` → `0.8m`, `GIAM10` → `0.9m`, `GIAM50` → `0.5m`; sai mã ném `ValidationException` → `QuoteFailed`) để gán `Eta` trước khi gọi `selector.Select(...)`.
 3. **Tính khoảng cách Haversine (`src/MatchingService/MatchingService.Domain/Entities/GeoPoint.cs`):**
    - `DistanceKmTo(GeoPoint other)` dùng bán kính Trái Đất `6371 km` để tính khoảng cách đường chim bay. `QuoteAppService.cs` dùng hằng số `SearchRadiusKm = 5` và `AverageSpeedKmh = 30` (`durationMin = distanceKm / 30 * 60`).
 4. **Fail-Fast Validation (`src/MatchingService/MatchingService.Api/Program.cs`):**

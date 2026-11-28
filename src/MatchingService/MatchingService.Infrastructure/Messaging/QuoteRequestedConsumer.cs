@@ -38,7 +38,8 @@ public sealed class QuoteRequestedConsumer(MongoContext db, QuoteAppService quot
         try
         {
             quote = await quotes.CalculateAsync(new QuoteRequest(request.TripId,
-                new(request.PickupLat, request.PickupLng), new(request.DropoffLat, request.DropoffLng)));
+                new(request.PickupLat, request.PickupLng), new(request.DropoffLat, request.DropoffLng),
+                request.PromoCode));
             // Match TripFares decimal(18,2); duplicates must compare the stored amount exactly.
             quote.Price = decimal.Round(quote.Price, 2, MidpointRounding.AwayFromZero);
             result = new QuoteCalculated(Guid.NewGuid(), request.CorrelationId, request.EventId,

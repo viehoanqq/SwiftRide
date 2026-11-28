@@ -13,6 +13,14 @@ public class QuoteAppService(
 {
     private const double SearchRadiusKm = 5;
     private const double AverageSpeedKmh = 30;
+    private static readonly IReadOnlyDictionary<string, decimal> PromoDiscounts =
+        new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SWIFTRIDE20"] = 0.8m,
+            ["GIAM20"] = 0.8m,
+            ["GIAM10"] = 0.9m,
+            ["GIAM50"] = 0.5m
+        };
 
     // The message consumer persists this quote together with its result outbox.
     public async Task<Quote> CalculateAsync(QuoteRequest request)
@@ -23,6 +31,7 @@ public class QuoteAppService(
 
         var pickup = ValidateLocation(request.Pickup, "Điểm đón");
         var dropoff = ValidateLocation(request.Dropoff, "Điểm đến");
+        var effectiveParameters = ResolveEffectiveParameters(request.PromoCode);
 
         var distanceKm = pickup.DistanceKmTo(dropoff);
 
@@ -44,9 +53,9 @@ public class QuoteAppService(
 
         var durationMin = distanceKm / AverageSpeedKmh * 60;
 
-        var strategy = selector.Select(parameters);
+        var strategy = selector.Select(effectiveParameters);
         var price = strategy.Calculate(
-            distanceKm, durationMin, parameters);
+            distanceKm, durationMin, effectiveParameters);
 
         var quote = new Quote
         {
@@ -55,12 +64,23 @@ public class QuoteAppService(
             DistanceKm = distanceKm,
             DurationMin = durationMin,
             Strategy = strategy.Name,
-            Params = parameters,
+            Params = effectiveParameters,
             Price = price,
             CreatedAt = DateTime.UtcNow
         };
 
         return quote;
+    }
+
+    private PricingParameters ResolveEffectiveParameters(string? promoCode)
+    {
+        if (string.IsNullOrWhiteSpace(promoCode))
+            return parameters;
+
+        if (!PromoDiscounts.TryGetValue(promoCode.Trim(), out var eta))
+            throw new ValidationException("Mã khuyến mãi không hợp lệ.");
+
+        return parameters with { Eta = eta };
     }
 
     private static GeoPoint ValidateLocation(

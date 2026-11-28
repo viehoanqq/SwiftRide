@@ -24,6 +24,7 @@ public class TripAppService(ITripRepository trips,
         ArgumentNullException.ThrowIfNull(request);
         ValidateLocation(request.Pickup, "Điểm đón");
         ValidateLocation(request.Dropoff, "Điểm đến");
+        var promoCode = NormalizePromoCode(request.PromoCode);
 
         if (await trips.GetActiveByRiderAsync(riderId) is not null)
         {
@@ -48,7 +49,7 @@ public class TripAppService(ITripRepository trips,
 
         trips.AddOutboxEvent(new QuoteRequested(
             Guid.NewGuid(), trip.Id, null, DateTime.UtcNow, trip.Id,
-            pickup.Lat, pickup.Lng, dropoff.Lat, dropoff.Lng));
+            pickup.Lat, pickup.Lng, dropoff.Lat, dropoff.Lng, promoCode));
 
         await trips.AddAsync(trip);
         await trips.SaveChangesAsync();
@@ -336,6 +337,18 @@ public class TripAppService(ITripRepository trips,
                 (!requireAccepted || o.Status == OfferStatus.Accepted)))
             throw new ForbiddenException("FORBIDDEN", "Bạn không có quyền thao tác trên chuyến đi này.");
         return trip;
+    }
+
+    private static string? NormalizePromoCode(string? promoCode)
+    {
+        if (string.IsNullOrWhiteSpace(promoCode))
+            return null;
+
+        var normalized = promoCode.Trim().ToUpperInvariant();
+        if (normalized.Length > 50)
+            throw new ValidationException("Mã khuyến mãi tối đa 50 ký tự.");
+
+        return normalized;
     }
 
     private static void ValidateLocation(LocationDto? location, string label)

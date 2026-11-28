@@ -7,7 +7,7 @@ namespace TripService.Application.DTOs;
 public record LocationDto(double Lat, double Lng, string Address);
 
 // ----- POST /trips
-public record CreateTripRequest(LocationDto Pickup, LocationDto Dropoff);
+public record CreateTripRequest(LocationDto Pickup, LocationDto Dropoff, string? PromoCode = null);
 public record CreateTripResponse(
     Guid TripId, string Status,
     decimal? Price, double? DistanceKm, double? DurationMin, string? Strategy);   // null while Requested
