@@ -36,7 +36,7 @@ public sealed class PaymentSagaInstance
             ProcessPaymentEventId = processPaymentEventId,
             PaymentDeadlineAt = deadlineAt, CreatedAt = now, UpdatedAt = now
         };
-    }
+    } 
 
     public void Apply(PaymentSagaSignal signal, DateTime now)
     {

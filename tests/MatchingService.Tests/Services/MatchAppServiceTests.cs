@@ -8,6 +8,10 @@ using Moq;
 
 namespace MatchingService.Tests.Services;
 
+/// <summary>
+/// Kiểm thử use-case tìm tài xế (MatchAppService):
+/// tìm tài xế gần nhất đang Available, bỏ qua danh sách ExcludeDriverIds và kiểm tra biên tọa độ/bán kính.
+/// </summary>
 public class MatchAppServiceTests
 {
     private readonly Mock<IDriverRepository> _driverRepoMock;

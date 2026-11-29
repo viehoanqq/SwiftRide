@@ -3,6 +3,10 @@ using MatchingService.Domain.Pricing;
 
 namespace MatchingService.Tests;
 
+/// <summary>
+/// Kiểm thử Strategy Pattern &amp; Selector cho tính giá cước:
+/// StandardPricing (bỏ qua S/Eta), SurgePricing (theo S, không áp Eta) và PromoPricing (theo Eta, không áp S).
+/// </summary>
 public class PricingTests
 {
     private static PricingParameters DefaultParameters =>

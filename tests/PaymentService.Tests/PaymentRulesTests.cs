@@ -5,6 +5,10 @@ using PaymentService.Domain.Rules;
 
 namespace PaymentService.Tests;
 
+/// <summary>
+/// Kiểm thử các quy tắc Domain cốt lõi của PaymentService:
+/// chia tiền theo DriverRate không lệch xu (MoneyRules.Split) và vòng đời trạng thái Payment (Wallet, Card, Refund).
+/// </summary>
 public class PaymentRulesTests
 {
     [Theory]

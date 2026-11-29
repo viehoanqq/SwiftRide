@@ -38,7 +38,7 @@ public sealed class QuoteOutboxPublisher(IServiceScopeFactory scopes,
                     try
                     {
                         switch (message.EventType)
-                        {
+                        {   //push len queue o day
                             case nameof(QuoteCalculated):
                                 await publisher.Publish(Read<QuoteCalculated>(message), stoppingToken);
                                 break;

@@ -8,6 +8,10 @@ using TripService.Domain.Enums;
 
 namespace TripService.Tests.Services;
 
+/// <summary>
+/// Kiểm thử luồng tạo chuyến (POST /trips) và lấy chuyến hiện tại (GET /trips/me/current):
+/// tạo Trip ở Requested + ghi Outbox QuoteRequested, chuẩn hóa PromoCode và chặn đặt trùng chuyến.
+/// </summary>
 public class TripCreateAndCurrentTests
 {
     private readonly Mock<ITripRepository> _tripRepository = new();

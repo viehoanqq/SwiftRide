@@ -9,6 +9,10 @@ using TripService.Domain.Exceptions;
 
 namespace TripService.Tests.Services;
 
+/// <summary>
+/// Kiểm thử luồng xác nhận chuyến đi (POST /trips/{id}/confirm):
+/// kiểm tra số dư ví WALLET trước khi tìm tài xế, yêu cầu CardToken cho CARD, xử lý hết hạn báo giá QUOTE_EXPIRED và hủy chuyến.
+/// </summary>
 public class TripConfirmTests
 {
     private readonly Mock<ITripRepository> _mockTripRepo = new();

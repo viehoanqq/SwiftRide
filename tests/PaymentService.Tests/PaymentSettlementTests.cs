@@ -6,6 +6,10 @@ using PaymentService.Domain.Services;
 
 namespace PaymentService.Tests;
 
+/// <summary>
+/// Kiểm thử sổ cái kép (Double-Entry Ledger) trong PaymentSettlement:
+/// Charge Card/Wallet tạo đủ 3 bút toán tổng bằng 0 và Refund đảo đúng bút toán Charge gốc.
+/// </summary>
 public class PaymentSettlementTests
 {
     private static (Payment Payment, Account Source, Account Driver, Account Platform) Fixture(bool card = false)

@@ -64,7 +64,7 @@ public sealed class QuoteRequestedConsumer(MongoContext db, QuoteAppService quot
             CreatedAt = DateTime.UtcNow
         };
         try
-        {
+        {   //luu outbox
             await db.QuoteResults.InsertOneAsync(document, cancellationToken: context.CancellationToken);
         }
         catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)

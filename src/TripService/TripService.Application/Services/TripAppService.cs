@@ -129,7 +129,7 @@ public class TripAppService(ITripRepository trips,
 
         trip.Confirm(paymentMethod);
         trip.Fare!.CardToken = request.CardToken;
-
+        //ham gui rq luu outbox qua match tim nguoi
         RequestMatch(trip);
 
         await trips.SaveChangesAsync();

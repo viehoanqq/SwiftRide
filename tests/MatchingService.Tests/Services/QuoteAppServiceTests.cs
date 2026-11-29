@@ -8,6 +8,10 @@ using Moq;
 
 namespace MatchingService.Tests.Services;
 
+/// <summary>
+/// Kiểm thử use-case báo giá (QuoteAppService):
+/// không nhập PromoCode dùng Standard, nhập đúng mã áp dụng PromoPricing, mã sai bị từ chối và Surge luôn được ưu tiên.
+/// </summary>
 public class QuoteAppServiceTests
 {
     private static PricingParameters DefaultParameters =>

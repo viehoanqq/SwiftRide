@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Moq;
 using PaymentService.Application.DTOs;
@@ -19,6 +20,10 @@ using SwiftRide.Contracts.Payments;
 
 namespace PaymentService.Tests;
 
+/// <summary>
+/// Kiểm thử API HTTP thật của PaymentService qua WebApplicationFactory:
+/// kiểm tra phân quyền JWT giữa Rider, Driver và Service-to-Service scope (payments:read, payments:create, payments:refund, wallets:register).
+/// </summary>
 public class PaymentReadApiTests
 {
     [Theory]
@@ -139,6 +144,8 @@ internal sealed class PaymentReadFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Tránh lỗi EventLogInternal đã bị dispose khi host test tắt trên Windows.
+        builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?> {
             ["Jwt:Issuer"] = "payment-tests", ["Jwt:Audience"] = "payment-tests", ["Jwt:Key"] = Key }));
         var detail = new PaymentDetailResponse(PaymentId, TripId, 100m, PaymentMethod.WALLET, PaymentState.SUCCEEDED, 1, null, 80m, 20m);

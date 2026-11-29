@@ -2,6 +2,10 @@ using TripService.Application.Sagas;
 
 namespace TripService.Tests.Services;
 
+/// <summary>
+/// Kiểm thử bảng chuyển trạng thái thuần của Payment &amp; Refund Saga (PaymentSagaTransitions):
+/// Timeout chuyển PaymentUncertain, Admin duyệt Refund từ Completed sang Compensating -&gt; Compensated / NeedsAttention.
+/// </summary>
 public sealed class PaymentSagaTransitionsTests
 {
     [Fact]
