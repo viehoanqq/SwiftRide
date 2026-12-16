@@ -6,7 +6,7 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Express
-      MSSQL_SA_PASSWORD: ${SWIFTRIDE_SQL_PASSWORD:?Set SWIFTRIDE_SQL_PASSWORD in .env.production}
+      MSSQL_SA_PASSWORD: ${SWIFTRIDE_SQL_PASSWORD:?Set SWIFTRIDE_SQL_PASSWORD in .env}
     volumes:
       - sqlserver-data:/var/opt/mssql
     healthcheck:
@@ -22,7 +22,7 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Express
-      MSSQL_SA_PASSWORD: ${SWIFTRIDE_SQL_PASSWORD:?Set SWIFTRIDE_SQL_PASSWORD in .env.production}
+      MSSQL_SA_PASSWORD: ${SWIFTRIDE_SQL_PASSWORD:?Set SWIFTRIDE_SQL_PASSWORD in .env}
     volumes:
       - identity-sqlserver-data:/var/opt/mssql
     healthcheck:
@@ -37,7 +37,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: swiftride
-      POSTGRES_PASSWORD: ${SWIFTRIDE_POSTGRES_PASSWORD:?Set SWIFTRIDE_POSTGRES_PASSWORD in .env.production}
+      POSTGRES_PASSWORD: ${SWIFTRIDE_POSTGRES_PASSWORD:?Set SWIFTRIDE_POSTGRES_PASSWORD in .env}
       POSTGRES_DB: PayDb
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -52,7 +52,7 @@ services:
     image: mongo:8.0
     environment:
       MONGO_INITDB_ROOT_USERNAME: swiftride
-      MONGO_INITDB_ROOT_PASSWORD: ${SWIFTRIDE_MONGO_PASSWORD:?Set SWIFTRIDE_MONGO_PASSWORD in .env.production}
+      MONGO_INITDB_ROOT_PASSWORD: ${SWIFTRIDE_MONGO_PASSWORD:?Set SWIFTRIDE_MONGO_PASSWORD in .env}
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -66,7 +66,7 @@ services:
     image: rabbitmq:3-management-alpine
     environment:
       RABBITMQ_DEFAULT_USER: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
-      RABBITMQ_DEFAULT_PASS: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RABBITMQ_DEFAULT_PASS: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env}
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -86,14 +86,14 @@ services:
       ASPNETCORE_URLS: http://+:8080
       Swagger__Enabled: "true"
       ConnectionStrings__UserDb: "Server=identity-sqlserver,1433;Database=UserDb;User Id=sa;Password=${SWIFTRIDE_SQL_PASSWORD};TrustServerCertificate=True;Connect Timeout=30"
-      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env.production}
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
       Jwt__Issuer: ${Jwt__Issuer:-swiftride-trip-service}
       Jwt__Audience: ${Jwt__Audience:-swiftride}
       Jwt__ExpiresMinutes: ${Jwt__ExpiresMinutes:-120}
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__Port: "5672"
       RabbitMQ__UserName: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
-      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env}
       RabbitMQ__VirtualHost: /
       Identity__AdminBootstrap__Phone: ${Identity__AdminBootstrap__Phone:-}
       Identity__AdminBootstrap__Password: ${Identity__AdminBootstrap__Password:-}
@@ -122,14 +122,14 @@ services:
       ASPNETCORE_URLS: http://+:8080
       Swagger__Enabled: "true"
       ConnectionStrings__TripDb: "Server=sqlserver,1433;Database=TripDb;User Id=sa;Password=${SWIFTRIDE_SQL_PASSWORD};TrustServerCertificate=True;Connect Timeout=30"
-      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env.production}
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
       Jwt__Issuer: ${Jwt__Issuer:-swiftride-trip-service}
       Jwt__Audience: ${Jwt__Audience:-swiftride}
       Jwt__ExpiresMinutes: ${Jwt__ExpiresMinutes:-120}
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__Port: "5672"
       RabbitMQ__UserName: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
-      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env}
       RabbitMQ__VirtualHost: /
       Services__PaymentService: http://payment-service:8080
     depends_on:
@@ -159,14 +159,14 @@ services:
       ASPNETCORE_URLS: http://+:8080
       Swagger__Enabled: "true"
       ConnectionStrings__MatchDb: "mongodb://swiftride:${SWIFTRIDE_MONGO_PASSWORD}@mongodb:27017/MatchDb?authSource=admin"
-      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env.production}
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
       Jwt__Issuer: ${Jwt__Issuer:-swiftride-trip-service}
       Jwt__Audience: ${Jwt__Audience:-swiftride}
       Jwt__ExpiresMinutes: ${Jwt__ExpiresMinutes:-120}
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__Port: "5672"
       RabbitMQ__UserName: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
-      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env}
       RabbitMQ__VirtualHost: /
     depends_on:
       mongodb:
@@ -193,14 +193,14 @@ services:
       ASPNETCORE_URLS: http://+:8080
       Swagger__Enabled: "true"
       ConnectionStrings__PayDb: "Host=postgres;Port=5432;Database=PayDb;Username=swiftride;Password=${SWIFTRIDE_POSTGRES_PASSWORD};Timeout=30"
-      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env.production}
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env}
       Jwt__Issuer: ${Jwt__Issuer:-swiftride-trip-service}
       Jwt__Audience: ${Jwt__Audience:-swiftride}
       Jwt__ExpiresMinutes: ${Jwt__ExpiresMinutes:-120}
       RabbitMQ__HostName: rabbitmq
       RabbitMQ__Port: "5672"
       RabbitMQ__UserName: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
-      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env}
       RabbitMQ__VirtualHost: /
       Payment__FakeCard__Enabled: "false"
     depends_on:

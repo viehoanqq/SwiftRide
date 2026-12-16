@@ -158,18 +158,19 @@ Script tự động bật 5 container Docker (`docker compose up -d`), cài đ�
 
 Compose production riêng chạy frontend, API Gateway, 4 service và toàn bộ database/broker. Chỉ frontend được bind ra host tại `127.0.0.1:5174`; database và API chỉ giao tiếp trong mạng Docker. Frontend dùng `/api` cùng origin, nên production không phụ thuộc `localhost` hoặc URL API ở máy phát triển.
 
-1. Tạo file cấu hình riêng, không dùng `.env` phát triển:
+1. Copy file `.env` bạn tự chuẩn bị từ máy cá nhân lên `/opt/swiftride/.env`. Không dùng `.env.example` mặc định nếu chưa thay các giá trị mẫu.
    ```bash
-   cp .env.production.example .env.production
-   nano .env.production
-   chmod 600 .env.production
+   # Chạy lệnh scp từ PowerShell trên máy cá nhân, thay VPS_IP:
+   scp "E:\KienTrucPhanMem\SwiftRide\.env" root@VPS_IP:/opt/swiftride/.env
+   # Trên VPS:
+   chmod 600 .env
    ```
-   Thay tất cả `REPLACE_...` bằng secret riêng. Có thể tạo chuỗi ngẫu nhiên bằng `openssl rand -hex 32`. Với mật khẩu SQL Server, thêm tiền tố có chữ hoa, chữ thường, số và ký tự đặc biệt, ví dụ `Aa1!` trước chuỗi hex. `SWIFTRIDE_MONGO_PASSWORD` phải là chuỗi hex để an toàn khi đặt trong Mongo connection URI. Đặt cả số điện thoại và mật khẩu admin nếu cần bootstrap tài khoản quản trị.
+   File cần có `SWIFTRIDE_SQL_PASSWORD`, `SWIFTRIDE_POSTGRES_PASSWORD`, `SWIFTRIDE_MONGO_PASSWORD`, `SWIFTRIDE_RABBITMQ_PASSWORD` và `Jwt__Key`. `SWIFTRIDE_MONGO_PASSWORD` nên là chuỗi hex để an toàn trong Mongo connection URI. Có thể đặt thêm `Identity__AdminBootstrap__Phone` và `Identity__AdminBootstrap__Password` để tạo admin ban đầu. Compose tự đọc `.env` ở thư mục gốc khi chạy.
 2. Kiểm tra Compose rồi build và chạy:
    ```bash
-   docker compose --env-file .env.production -f docker-compose.prod.yml config -q
-   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
-   docker compose --env-file .env.production -f docker-compose.prod.yml ps
+   docker compose -f docker-compose.prod.yml config -q
+   docker compose -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.prod.yml ps
    ```
 3. Thêm nội dung từ [`deploy/Caddyfile.example`](deploy/Caddyfile.example) vào Caddyfile của VPS và reload Caddy:
    ```bash
@@ -180,7 +181,7 @@ Compose production riêng chạy frontend, API Gateway, 4 service và toàn bộ
 
 Xem log khi khởi động lỗi:
 ```bash
-docker compose --env-file .env.production -f docker-compose.prod.yml logs -f identity-service trip-service matching-service payment-service gateway frontend
+docker compose -f docker-compose.prod.yml logs -f identity-service trip-service matching-service payment-service gateway frontend
 ```
 
 ---
@@ -242,7 +243,6 @@ SwiftRide/
 ├── frontend/Dockerfile                     # Build React và phục vụ qua Nginx
 ├── deploy/                                 # Nginx routing và ví dụ cấu hình Caddy
 ├── .env.example                            # Mẫu cấu hình biến môi trường tập trung
-├── .env.production.example                 # Mẫu secret riêng cho triển khai VPS
 ├── CONTRIBUTING.md                         # Hướng dẫn quy ước code & phát triển API mới
 └── SwiftRide.sln                           # Visual Studio / .NET Solution
 ```
