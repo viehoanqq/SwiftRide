@@ -6,6 +6,7 @@ using SwiftRide.Contracts.Events;
 namespace PaymentService.Api.Controllers;
 
 [ApiController]
+[ApiExplorerSettings(IgnoreApi = true)]
 [Route("internal/accounts/users")]
 [Authorize(Policy = WalletRegistrationProtocol.Policy)]
 public sealed class InternalAccountsController(AccountRegistrationService accounts) : ControllerBase

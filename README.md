@@ -154,6 +154,35 @@ Script tự động bật 5 container Docker (`docker compose up -d`), cài đ�
 | **Payment Swagger** | http://localhost:5003/swagger | API `/wallets/me`, `/payments/*` |
 | **RabbitMQ Dashboard** | http://localhost:15672 | Đăng nhập: `swiftride` / `swiftride` |
 
+### 4.5. Triển khai toàn bộ SwiftRide lên VPS bằng Docker
+
+Compose production riêng chạy frontend, API Gateway, 4 service và toàn bộ database/broker. Chỉ frontend được bind ra host tại `127.0.0.1:5174`; database và API chỉ giao tiếp trong mạng Docker. Frontend dùng `/api` cùng origin, nên production không phụ thuộc `localhost` hoặc URL API ở máy phát triển.
+
+1. Tạo file cấu hình riêng, không dùng `.env` phát triển:
+   ```bash
+   cp .env.production.example .env.production
+   nano .env.production
+   chmod 600 .env.production
+   ```
+   Thay tất cả `REPLACE_...` bằng secret riêng. Có thể tạo chuỗi ngẫu nhiên bằng `openssl rand -hex 32`. Với mật khẩu SQL Server, thêm tiền tố có chữ hoa, chữ thường, số và ký tự đặc biệt, ví dụ `Aa1!` trước chuỗi hex. `SWIFTRIDE_MONGO_PASSWORD` phải là chuỗi hex để an toàn khi đặt trong Mongo connection URI. Đặt cả số điện thoại và mật khẩu admin nếu cần bootstrap tài khoản quản trị.
+2. Kiểm tra Compose rồi build và chạy:
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml config -q
+   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+   docker compose --env-file .env.production -f docker-compose.prod.yml ps
+   ```
+3. Thêm nội dung từ [`deploy/Caddyfile.example`](deploy/Caddyfile.example) vào Caddyfile của VPS và reload Caddy:
+   ```bash
+   sudo systemctl reload caddy
+   ```
+   Caddy sẽ proxy domain tới frontend nội bộ và tự quản lý HTTPS. Trong Cloudflare, đặt SSL/TLS mode là **Full (strict)**; không dùng Flexible.
+4. Truy cập `https://swiftride.hoangnv.id.vn` để mở giao diện và `https://swiftride.hoangnv.id.vn/swagger` để xem Swagger tổng hợp. Swagger được công khai theo yêu cầu; các API vẫn áp dụng xác thực/ủy quyền hiện có và API nội bộ không được publish trực tiếp ra host.
+
+Xem log khi khởi động lỗi:
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml logs -f identity-service trip-service matching-service payment-service gateway frontend
+```
+
 ---
 
 ## 5. Tài khoản Mẫu (Seed Data) & Kết nối Cơ sở dữ liệu
@@ -207,8 +236,13 @@ SwiftRide/
 ├── 2-install-missing.ps1                   # Tự động cài công cụ còn thiếu trên Windows
 ├── 3-run-services.ps1                      # Khởi chạy toàn bộ Docker + Backend + Frontend
 ├── stop-services.ps1                       # Dừng toàn bộ tiến trình & Docker Compose
-├── docker-compose.yml                      # Định nghĩa 5 container hạ tầng (2 SQL Server, Postgres, Mongo, RabbitMQ)
+├── docker-compose.yml                      # Hạ tầng local cho phát triển
+├── docker-compose.prod.yml                 # Stack production đầy đủ, không publish DB/broker
+├── Dockerfile                              # Build runtime .NET cho từng service
+├── frontend/Dockerfile                     # Build React và phục vụ qua Nginx
+├── deploy/                                 # Nginx routing và ví dụ cấu hình Caddy
 ├── .env.example                            # Mẫu cấu hình biến môi trường tập trung
+├── .env.production.example                 # Mẫu secret riêng cho triển khai VPS
 ├── CONTRIBUTING.md                         # Hướng dẫn quy ước code & phát triển API mới
 └── SwiftRide.sln                           # Visual Studio / .NET Solution
 ```

@@ -16,16 +16,32 @@ foreach (var (cluster, service) in new[]
 
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();   // cung cấp IHttpClientFactory để gọi sang các service
+var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
-    .WithOrigins("http://localhost:5173")
+    .WithOrigins(corsOrigins)
     .AllowAnyHeader()
     .AllowAnyMethod()));
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 // YARP: chuyển tiếp request theo cấu hình "ReverseProxy" trong appsettings.json
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 var app = builder.Build();
 
 app.UseCors();
+
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.RoutePrefix = "swagger";
+        options.SwaggerEndpoint("/_docs/identity/swagger/v1/swagger.json", "Identity Service");
+        options.SwaggerEndpoint("/_docs/trip/swagger/v1/swagger.json", "Trip Service");
+        options.SwaggerEndpoint("/_docs/matching/swagger/v1/swagger.json", "Matching Service");
+        options.SwaggerEndpoint("/_docs/payment/swagger/v1/swagger.json", "Payment Service");
+    });
+}
 
 app.Use(async (context, next) =>
 {

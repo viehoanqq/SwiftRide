@@ -15,6 +15,7 @@ namespace PaymentService.Api.Controllers;
 public sealed class PaymentsController(IPaymentAppService payments) : ControllerBase
 {
     [HttpPost]
+    [ApiExplorerSettings(IgnoreApi = true)]
     [Authorize(Policy = PaymentProtocol.CreatePolicy)]
     [ProducesResponseType(typeof(CreatePaymentResponse), 201)]
     [ProducesResponseType(typeof(CreatePaymentResponse), 200)]
@@ -35,6 +36,7 @@ public sealed class PaymentsController(IPaymentAppService payments) : Controller
         => Ok(await payments.GetByIdAsync(id, User.GetUserId(), cancellationToken));
 
     [HttpPost("{id:guid}/refund")]
+    [ApiExplorerSettings(IgnoreApi = true)]
     [Authorize(Policy = PaymentProtocol.RefundPolicy)]
     [ProducesResponseType(typeof(RefundPaymentResponse), 200)]
     [ProducesResponseType(409)]
@@ -56,6 +58,7 @@ public sealed class PaymentsController(IPaymentAppService payments) : Controller
     }
 
     [HttpGet("refunds/by-key/{key}")]
+    [ApiExplorerSettings(IgnoreApi = true)]
     [Authorize(Policy = PaymentProtocol.ReadInternalPolicy)]
     [ProducesResponseType(typeof(RefundReceiptStatusResponse), 200)]
     public async Task<IActionResult> RefundByKey(string key, CancellationToken cancellationToken)

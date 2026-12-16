@@ -6,6 +6,7 @@ using SwiftRide.Contracts.Payments;
 namespace PaymentService.Api.Controllers;
 
 [ApiController]
+[ApiExplorerSettings(IgnoreApi = true)]
 [Route("internal/wallets")]
 [Authorize(Policy = PaymentProtocol.ReadInternalPolicy)]
 public sealed class InternalWalletsController(IWalletAppService wallets) : ControllerBase

@@ -56,7 +56,7 @@ app.UseMiddleware<SwiftRide.Messaging.CorrelationLoggingMiddleware>();
 await app.Services.InitializeDatabaseAsync();
 app.UseMiddleware<ExceptionMiddleware>();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
     app.UseSwaggerUI();

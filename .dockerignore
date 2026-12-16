@@ -1,0 +1,14 @@
+.git
+.vs
+.idea
+.vscode
+.env
+.env.*
+!.env.example
+**/bin
+**/obj
+**/node_modules
+frontend/dist
+logs
+*.zip
+**/TestResults

@@ -1,0 +1,266 @@
+name: swiftride-prod
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${SWIFTRIDE_SQL_PASSWORD:?Set SWIFTRIDE_SQL_PASSWORD in .env.production}
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/1433'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  identity-sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${SWIFTRIDE_SQL_PASSWORD:?Set SWIFTRIDE_SQL_PASSWORD in .env.production}
+    volumes:
+      - identity-sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/1433'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: swiftride
+      POSTGRES_PASSWORD: ${SWIFTRIDE_POSTGRES_PASSWORD:?Set SWIFTRIDE_POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: PayDb
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U swiftride -d PayDb"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:8.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: swiftride
+      MONGO_INITDB_ROOT_PASSWORD: ${SWIFTRIDE_MONGO_PASSWORD:?Set SWIFTRIDE_MONGO_PASSWORD in .env.production}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
+      RABBITMQ_DEFAULT_PASS: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PROJECT: src/IdentityService/IdentityService.Api/IdentityService.Api.csproj
+    command: ["IdentityService.Api.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Swagger__Enabled: "true"
+      ConnectionStrings__UserDb: "Server=identity-sqlserver,1433;Database=UserDb;User Id=sa;Password=${SWIFTRIDE_SQL_PASSWORD};TrustServerCertificate=True;Connect Timeout=30"
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env.production}
+      Jwt__Issuer: ${Jwt__Issuer:-swiftride-trip-service}
+      Jwt__Audience: ${Jwt__Audience:-swiftride}
+      Jwt__ExpiresMinutes: ${Jwt__ExpiresMinutes:-120}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__UserName: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
+      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RabbitMQ__VirtualHost: /
+      Identity__AdminBootstrap__Phone: ${Identity__AdminBootstrap__Phone:-}
+      Identity__AdminBootstrap__Password: ${Identity__AdminBootstrap__Password:-}
+    depends_on:
+      identity-sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  trip-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PROJECT: src/TripService/TripService.Api/TripService.Api.csproj
+    command: ["TripService.Api.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Swagger__Enabled: "true"
+      ConnectionStrings__TripDb: "Server=sqlserver,1433;Database=TripDb;User Id=sa;Password=${SWIFTRIDE_SQL_PASSWORD};TrustServerCertificate=True;Connect Timeout=30"
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env.production}
+      Jwt__Issuer: ${Jwt__Issuer:-swiftride-trip-service}
+      Jwt__Audience: ${Jwt__Audience:-swiftride}
+      Jwt__ExpiresMinutes: ${Jwt__ExpiresMinutes:-120}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__UserName: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
+      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RabbitMQ__VirtualHost: /
+      Services__PaymentService: http://payment-service:8080
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  matching-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PROJECT: src/MatchingService/MatchingService.Api/MatchingService.Api.csproj
+    command: ["MatchingService.Api.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Swagger__Enabled: "true"
+      ConnectionStrings__MatchDb: "mongodb://swiftride:${SWIFTRIDE_MONGO_PASSWORD}@mongodb:27017/MatchDb?authSource=admin"
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env.production}
+      Jwt__Issuer: ${Jwt__Issuer:-swiftride-trip-service}
+      Jwt__Audience: ${Jwt__Audience:-swiftride}
+      Jwt__ExpiresMinutes: ${Jwt__ExpiresMinutes:-120}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__UserName: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
+      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RabbitMQ__VirtualHost: /
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PROJECT: src/PaymentService/PaymentService.Api/PaymentService.Api.csproj
+    command: ["PaymentService.Api.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Swagger__Enabled: "true"
+      ConnectionStrings__PayDb: "Host=postgres;Port=5432;Database=PayDb;Username=swiftride;Password=${SWIFTRIDE_POSTGRES_PASSWORD};Timeout=30"
+      Jwt__Key: ${Jwt__Key:?Set Jwt__Key in .env.production}
+      Jwt__Issuer: ${Jwt__Issuer:-swiftride-trip-service}
+      Jwt__Audience: ${Jwt__Audience:-swiftride}
+      Jwt__ExpiresMinutes: ${Jwt__ExpiresMinutes:-120}
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__UserName: ${SWIFTRIDE_RABBITMQ_USER:-swiftride}
+      RabbitMQ__Password: ${SWIFTRIDE_RABBITMQ_PASSWORD:?Set SWIFTRIDE_RABBITMQ_PASSWORD in .env.production}
+      RabbitMQ__VirtualHost: /
+      Payment__FakeCard__Enabled: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PROJECT: src/ApiGateway/ApiGateway.csproj
+    command: ["ApiGateway.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Swagger__Enabled: "true"
+      Services__TripService: http://trip-service:8080
+      Services__MatchingService: http://matching-service:8080
+      Services__PaymentService: http://payment-service:8080
+      Services__IdentityService: http://identity-service:8080
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      trip-service:
+        condition: service_healthy
+      matching-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      gateway:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5174:80"
+    restart: unless-stopped
+
+volumes:
+  identity-sqlserver-data:
+  sqlserver-data:
+  postgres-data:
+  mongo-data:

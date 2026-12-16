@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using SwiftRide.Contracts.Events;
@@ -59,6 +59,8 @@ public sealed class TripPaymentResultHandler(ITripRepository trips, IPaymentSaga
         decimal? settledAmount, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        // 1. Lấy TripId, PaymentId và kiểm tra metadata bắt buộc (CorrelationId = TripId, CausationId trỏ về lệnh gốc).
         var (tripId, paymentId) = message switch
         {
             PaymentSettled settled => (settled.TripId, settled.PaymentId),
@@ -70,6 +72,8 @@ public sealed class TripPaymentResultHandler(ITripRepository trips, IPaymentSaga
             message.SchemaVersion != EventSchema.V1 || paymentId == Guid.Empty)
             throw new ArgumentException("Payment result metadata is invalid.", nameof(message));
 
+        // 2. Chống xử lý trùng (Idempotency): băm SHA-256 payload để đối chiếu EventId đã từng xử lý chưa.
+        //    Nếu trùng EventId và giống hệt nội dung -> bỏ qua an toàn; nếu khác nội dung -> báo lỗi sai lệch.
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             JsonSerializer.Serialize(message, message.GetType()))));
         var existing = await trips.GetProcessedPaymentResultAsync(message.EventId, cancellationToken);
@@ -81,6 +85,7 @@ public sealed class TripPaymentResultHandler(ITripRepository trips, IPaymentSaga
             throw new InvalidOperationException("Payment result EventId was reused with different content.");
         }
 
+        // 3. Tải Trip + Saga và kiểm tra CausationId khớp đúng với ProcessPaymentEventId đang chạy (hoặc RideCompleted cũ).
         var trip = await trips.GetByIdAsync(tripId)
             ?? throw new InvalidOperationException("Payment result references an unknown trip.");
         var saga = sagas is null ? null : await sagas.GetByTripIdAsync(tripId, cancellationToken);
@@ -90,6 +95,9 @@ public sealed class TripPaymentResultHandler(ITripRepository trips, IPaymentSaga
                 ?? throw new InvalidOperationException("Payment result has no matching payment command.");
         else if (saga.CorrelationId != tripId || saga.ProcessPaymentEventId != causationId)
             throw new InvalidOperationException("Payment result does not match the active Saga command.");
+
+        // 4. Xử lý kết quả đến trễ (vd Reconciler đã chốt trước đó khi RabbitMQ gửi lại tin):
+        //    Khớp kết quả cũ -> lưu EventId chống lặp rồi thoát êm; trái kết quả -> báo xung đột.
         if (saga is not null && saga.State is PaymentSagaState.Completed or PaymentSagaState.Failed or
             PaymentSagaState.Compensating or PaymentSagaState.Compensated or PaymentSagaState.NeedsAttention)
         {
@@ -108,6 +116,8 @@ public sealed class TripPaymentResultHandler(ITripRepository trips, IPaymentSaga
             await sagas!.SaveChangesAsync(cancellationToken);
             return;
         }
+
+        // 5. Bảo vệ điều kiện chuyển trạng thái: Saga phải đang AwaitingPayment/PaymentUncertain, Trip đang PaymentPending và khớp số tiền.
         if (saga is not null && saga.State is not
             (PaymentSagaState.AwaitingPayment or PaymentSagaState.PaymentUncertain))
             throw new InvalidOperationException("Payment result is not allowed in the Saga state.");
@@ -121,6 +131,7 @@ public sealed class TripPaymentResultHandler(ITripRepository trips, IPaymentSaga
             settledAmount is decimal amount && amount != trip.Fare.Price)
             throw new InvalidOperationException("Payment result does not match the pending trip.");
 
+        // 6. Chốt trạng thái Trip + Saga, ghi Outbox TripClosed (để Matching nhả tài xế) và lưu EventId đã xử lý trong 1 transaction.
         if (finalStatus == TripStatus.Paid) trip.MarkPaid();
         else trip.MarkPaymentFailed();
         if (saga is not null)

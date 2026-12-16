@@ -9,7 +9,7 @@ export const tokenStorage = {
 };
 
 // Mọi request đều đi qua API Gateway
-const client = axios.create({ baseURL: 'http://localhost:5000' });
+const client = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || '/api' });
 
 // Trước khi gửi: tự gắn header Authorization nếu đã có token
 client.interceptors.request.use(config => {
