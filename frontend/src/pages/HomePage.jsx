@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { healthApi } from '../api/healthApi';
 import { logsApi } from '../api/logsApi';
 import usePolling from '../hooks/usePolling';
+import './HomePage.css';
 
 function formatTime(value) {
   if (!value) return '—';
@@ -28,15 +29,23 @@ export default function HomePage() {
   } = usePolling(loadLogs, false);
 
   return (
-    <main>
-      <h1>SwiftRide - Hệ thống đặt xe công nghệ</h1>
-      <p>
-        Đồ án Kiến trúc Phần mềm, Khoa Công nghệ Thông tin,
-        Trường Đại học Sài Gòn. Hệ thống minh họa kiến trúc microservices,
-        event-driven, transactional outbox và payment/refund saga.
-      </p>
+    <main className="home-page">
+      <header className="home-header">
+        <h1>SwiftRide - Hệ thống đặt xe công nghệ</h1>
+        <p>
+          Đồ án Kiến trúc Phần mềm, Khoa Công nghệ Thông tin,
+          Trường Đại học Sài Gòn. Hệ thống minh họa kiến trúc microservices,
+          event-driven, transactional outbox và payment/refund saga.
+        </p>
+        <nav className="home-nav" aria-label="Điều hướng">
+          <a href="/swagger/">Swagger</a>
+          <a href="/login">Đăng nhập</a>
+          <a href="/register">Đăng ký Rider/Driver</a>
+        </nav>
+      </header>
 
-      <fieldset>
+      <div className="home-grid">
+      <fieldset className="home-card home-card--swagger">
         <legend>Swagger và API</legend>
         <p>
           <a href="/swagger/">Mở Swagger UI tổng hợp</a> (chọn service trong danh sách).
@@ -50,7 +59,7 @@ export default function HomePage() {
         </ul>
       </fieldset>
 
-      <fieldset>
+      <fieldset className="home-card home-card--health">
         <legend>API health</legend>
         <p>
           <button type="button" onClick={refreshHealth} disabled={healthLoading}>
@@ -62,7 +71,7 @@ export default function HomePage() {
         {health && (
           <>
             <p>Trạng thái tổng thể: <strong>{health.status}</strong></p>
-            <table border="1" cellPadding="6" cellSpacing="0">
+            <table className="home-table">
               <thead>
                 <tr><th>Service</th><th>Database</th><th>Trạng thái</th></tr>
               </thead>
@@ -76,12 +85,16 @@ export default function HomePage() {
                 ))}
               </tbody>
             </table>
+            <details className="home-json">
+              <summary>JSON response</summary>
+              <pre>{JSON.stringify(health, null, 2)}</pre>
+            </details>
           </>
         )}
         {healthLoading && !health && <p>Đang kiểm tra các service...</p>}
       </fieldset>
 
-      <fieldset>
+      <fieldset className="home-card home-card--logs">
         <legend>Nhật ký hoạt động</legend>
         <p>
           <button type="button" onClick={refreshLogs} disabled={logsLoading}>
@@ -93,10 +106,10 @@ export default function HomePage() {
         {logs?.fetchedAtUtc && <p>Cập nhật lúc: {formatTime(logs.fetchedAtUtc)}</p>}
         {logsLoading && !logs && <p>Đang tải log từ các service...</p>}
         {(logs?.services ?? []).map(service => (
-          <section key={service.service}>
+          <section className="home-log-service" key={service.service}>
             <h3>{service.displayName || service.service} — {service.status}</h3>
             {service.logs?.length ? (
-              <table border="1" cellPadding="6" cellSpacing="0">
+              <table className="home-table">
                 <thead>
                   <tr><th>Thời gian</th><th>Mức</th><th>Nội dung</th></tr>
                 </thead>
@@ -117,10 +130,11 @@ export default function HomePage() {
         ))}
       </fieldset>
 
-      <fieldset>
+      <fieldset className="home-card home-card--accounts">
         <legend>Tài khoản demo</legend>
         <p>Mật khẩu chung cho tài khoản seed: <code>123456</code>.</p>
-        <table>
+        <div className="home-table-wrap">
+        <table className="home-table">
           <thead>
             <tr>
               <th>Vai trò</th>
@@ -139,6 +153,7 @@ export default function HomePage() {
             <tr><td>Driver</td><td>0910000005</td><td>Đặng Quốc Gia</td><td>Đại học Sài Gòn</td></tr>
           </tbody>
         </table>
+        </div>
         <p>
           Đây là tài khoản công khai dùng chung; dữ liệu demo có thể bị thay đổi khi kiểm thử.
           Không dùng cho dữ liệu cá nhân hoặc giao dịch thật. Tài khoản Admin không được công khai,
@@ -146,7 +161,7 @@ export default function HomePage() {
         </p>
       </fieldset>
 
-      <fieldset>
+      <fieldset className="home-card home-card--testing">
         <legend>Cách kiểm thử API</legend>
         <ol>
           <li>Mở <a href="/swagger/">Swagger UI</a> và chọn service.</li>
@@ -155,7 +170,7 @@ export default function HomePage() {
         </ol>
       </fieldset>
 
-      <fieldset>
+      <fieldset className="home-card home-card--architecture">
         <legend>Kiến trúc</legend>
         <ul>
           <li>API Gateway định tuyến request và tổng hợp Swagger.</li>
@@ -165,7 +180,7 @@ export default function HomePage() {
         </ul>
       </fieldset>
 
-      <p><a href="/login">Đăng nhập</a> · <a href="/register">Đăng ký Rider/Driver</a></p>
+      </div>
     </main>
   );
 }

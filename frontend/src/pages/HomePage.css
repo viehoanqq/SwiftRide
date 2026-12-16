@@ -1,0 +1,139 @@
+.home-page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px;
+  color: #202a36;
+  font-family: Arial, sans-serif;
+}
+
+.home-header {
+  margin-bottom: 20px;
+}
+
+.home-header h1 {
+  margin: 0 0 8px;
+}
+
+.home-header p {
+  margin: 0 0 12px;
+}
+
+.home-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "health logs"
+    "swagger accounts"
+    "testing architecture";
+  align-items: start;
+  gap: 16px;
+}
+
+.home-card--health { grid-area: health; }
+.home-card--logs { grid-area: logs; }
+.home-card--swagger { grid-area: swagger; }
+.home-card--accounts { grid-area: accounts; }
+.home-card--testing { grid-area: testing; }
+.home-card--architecture { grid-area: architecture; }
+
+.home-card {
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #cbd2da;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.home-card legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.home-card--logs {
+  max-height: 560px;
+  overflow: auto;
+}
+
+.home-log-service + .home-log-service {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #e1e5e9;
+}
+
+.home-log-service h3 {
+  margin: 8px 0;
+  font-size: 1rem;
+}
+
+.home-table-wrap {
+  overflow-x: auto;
+}
+
+.home-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.home-table th,
+.home-table td {
+  padding: 7px 9px;
+  border: 1px solid #d8dde3;
+  text-align: left;
+  vertical-align: top;
+}
+
+.home-table th {
+  background: #f3f5f7;
+}
+
+.home-json {
+  margin-top: 12px;
+}
+
+.home-json summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.home-json pre {
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #d8dde3;
+  border-radius: 4px;
+  background: #f7f8fa;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.home-card button {
+  margin-right: 8px;
+}
+
+@media (max-width: 800px) {
+  .home-page {
+    padding: 16px;
+  }
+
+  .home-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "health"
+      "logs"
+      "swagger"
+      "accounts"
+      "testing"
+      "architecture";
+  }
+
+  .home-card--logs {
+    max-height: none;
+  }
+}
